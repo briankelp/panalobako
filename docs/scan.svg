@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 158">
+<defs>
+ <linearGradient id="paper" x2=".2" y2="1"><stop stop-color="#fff"/><stop offset=".82" stop-color="#f8faff"/><stop offset="1" stop-color="#dce5ff"/></linearGradient>
+ <radialGradient id="yellow" cx=".34" cy=".18" r=".86"><stop stop-color="#fff7a9"/><stop offset=".38" stop-color="#ffdc32"/><stop offset=".78" stop-color="#ffb700"/><stop offset="1" stop-color="#f08800"/></radialGradient>
+ <radialGradient id="blue" cx=".3" cy=".2" r=".82"><stop stop-color="#9cdcff"/><stop offset=".48" stop-color="#458aff"/><stop offset=".85" stop-color="#2350f0"/><stop offset="1" stop-color="#152fc0"/></radialGradient>
+ <radialGradient id="pink" cx=".3" cy=".2" r=".82"><stop stop-color="#ffaaa6"/><stop offset=".53" stop-color="#ff626a"/><stop offset="1" stop-color="#d62c49"/></radialGradient>
+ <linearGradient id="fade" x2="0" y2="1"><stop stop-color="#357dff" stop-opacity="0"/><stop offset="1" stop-color="#357dff" stop-opacity=".28"/></linearGradient>
+ <filter id="shadow" x="-45%" y="-45%" width="200%" height="210%"><feDropShadow dx="0" dy="7" stdDeviation="6" flood-color="#25429c" flood-opacity=".21"/></filter>
+ <path id="star" d="M0 -10Q1 -1 9 0Q1 1 0 10Q-1 1 -9 0Q-1 -1 0 -10"/>
+ <pattern id="bars" width="14" height="15" patternUnits="userSpaceOnUse"><path d="M0 0v15M3 0v15M10 0v15" stroke="#334671" stroke-width="1.4"/><path d="M6 0v15" stroke="#334671" stroke-width="2.4"/></pattern>
+</defs>
+<g fill="#507bff"><use href="#star" x="76" y="90"/><use href="#star" x="298" y="32"/><circle cx="49" cy="49" r="3"/><circle cx="345" cy="100" r="3"/></g>
+<g fill="#ffb900"><use href="#star" x="336" y="52"/><use href="#star" x="135" y="25"/><circle cx="64" cy="119" r="3"/><circle cx="309" cy="128" r="2"/></g>
+<g filter="url(#shadow)">
+<g transform="translate(100 52) rotate(-22)"><circle r="25" fill="url(#yellow)"/><circle cy="-2" r="15" fill="#fffcf4"/><text y="5" fill="#172343" font-family="Arial,sans-serif" text-anchor="middle" font-size="20" font-weight="900">7</text></g>
+<g transform="translate(308 79) rotate(21)"><circle r="20" fill="url(#pink)"/><circle cy="-2" r="12" fill="#fff"/><text y="3" fill="#192444" font-family="Arial,sans-serif" text-anchor="middle" font-size="13" font-weight="900">24</text></g>
+<g transform="translate(146 22) rotate(-10 54 57)">
+<path d="M2 0H109Q114 0 114 5V81a6 6 0 0 0 0 12V109L107 114 100 109 93 114 86 109 79 114 72 109 65 114 58 109 51 114 44 109 37 114 30 109 23 114 16 109 9 114 0 109V93a6 6 0 0 0 0-12V5Q0 0 2 0" fill="url(#paper)"/>
+<path d="M0 6Q0 0 6 0H108Q114 0 114 6V27H0Z" fill="#2c5af2"/>
+<text x="57" y="20" fill="#fff" font-family="Arial,sans-serif" text-anchor="middle" font-style="italic" font-size="17" font-weight="900" letter-spacing="1">LOTTO</text>
+<use href="#star" fill="#ffd332" transform="translate(15 14) scale(.76)"/><use href="#star" fill="#ffd332" transform="translate(99 14) scale(.76)"/>
+<path stroke="#abbde3" stroke-width="3" stroke-linecap="round" d="M14 37H48M75 37H100M14 67H67M77 67H99"/>
+<text x="57" y="56" fill="#20375c" text-anchor="middle" font-weight="bold" font-size="11" font-family="monospace">07 12 18 24 36 42</text>
+<path d="M10 77H104" stroke="#b7c2d7" stroke-dasharray="4 3"/>
+<path d="M14 84H100V100H14Z" fill="url(#bars)"/>
+</g>
+<g transform="translate(268 114) rotate(16)"><circle r="29" fill="url(#blue)"/><circle cx="-2" cy="-3" r="17" fill="#f8fbff"/><text x="-2" y="4" fill="#12203e" font-family="Arial,sans-serif" text-anchor="middle" font-size="19" font-weight="900">42</text></g>
+</g>
+<path d="M144 36h-12q-5 0-5 5v12m0 49v12q0 5 5 5h12m111-83h12q5 0 5 5v12" stroke="#2861ff" stroke-width="4" fill="none" stroke-linecap="round"/>
+<path fill="url(#fade)" d="M120 48H280V83H120Z"/><path stroke="#2876ff" stroke-width="3" stroke-linecap="round" d="M119 83H281"/>
+</svg>

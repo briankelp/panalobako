@@ -34,7 +34,7 @@ function merge(rows) {
     if (validDraw(d) && typeof d.game === 'number') map.set(key(d), d)
   draws = [...map.values()]
     .sort((a, b) => b.date.localeCompare(a.date) || b.game - a.game)
-    .slice(0, 400)
+    .slice(0, 3000)
 }
 
 function balls(d) {
@@ -75,14 +75,24 @@ function renderDraws() {
   }
 }
 async function refresh() {
+  if (window.embedded || window.location.protocol === 'file:') {
+    $('refresh').hidden = true
+    $('download').hidden = true
+    $('status').textContent = 'Offline · Through ' + dateText(draws[0].date)
+    return
+  }
   $('refresh').disabled = true
   $('status').textContent = 'Updating…'
   try {
-    const r = await fetch('/api/results', {
+    const archiveOnly = window.location.hostname.endsWith('.github.io')
+    const r = await fetch(archiveOnly ? './results.json' : './api/results', {
+      cache: 'no-cache',
       signal: AbortSignal.timeout(13000),
     })
     if (!r.ok) throw Error()
-    const { draws: live, at } = await r.json()
+    const { draws: live, at } = archiveOnly
+      ? { draws: await r.json(), at: Date.now() }
+      : await r.json()
     if (!live?.length || !live.every(validDraw)) throw Error()
     const old = getDraw()
     merge(live)
@@ -98,11 +108,14 @@ async function refresh() {
       minute: '2-digit',
     })
     const stale = today(at - 2 * 86400000) > live[0].date
-    $('status').textContent = stale
-      ? 'Delayed · Check PCSO'
-      : 'Checked ' + clock + ' PHT'
+    $('status').textContent = archiveOnly
+      ? 'Through ' + dateText(draws[0].date)
+      : stale
+        ? 'Delayed · Check PCSO'
+        : 'Checked ' + clock + ' PHT'
   } catch {
-    $('status').textContent = 'Saved draws · Refresh failed'
+    $('status').textContent =
+      'Offline archive · Through ' + dateText(draws[0].date)
   } finally {
     $('refresh').disabled = false
   }

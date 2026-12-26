@@ -1,67 +1,81 @@
 import { build } from 'esbuild'
 import {
-  readFileSync as read,
   mkdirSync,
-  writeFileSync,
-  copyFileSync,
+  readFileSync as read,
+  writeFileSync as write,
+  copyFileSync as copy,
 } from 'node:fs'
-import { gzipSync } from 'node:zlib'
-mkdirSync('dist/server', { recursive: true })
-mkdirSync('dist/.openai', { recursive: true })
-copyFileSync('.openai/hosting.json', 'dist/.openai/hosting.json')
-const assets = {}
-function file(url, type, path, binary = false) {
-  assets[url] = [type, read(path, binary ? 'base64' : 'utf8'), binary]
+mkdirSync('docs', { recursive: true })
+const font =
+  'node_modules/@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2'
+const files = {
+  'style.css': 'src/style.css',
+  'logo.svg': 'src/logo.svg',
+  'scan.svg': 'src/scan.svg',
+  'font.woff2': font,
+  'tesseract.js': 'node_modules/tesseract.js/dist/tesseract.min.js',
+  'ocr.js': 'node_modules/tesseract.js/dist/worker.min.js',
+  'core.js': 'node_modules/tesseract.js-core/tesseract-core-lstm.wasm.js',
+  'eng.traineddata.gz':
+    'node_modules/@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz',
+  'heic.js': 'node_modules/heic-to/dist/csp/heic-to.js',
 }
-const js = 'application/javascript'
-file('/', 'text/html; charset=utf-8', 'src/index.html')
-file('/style.css', 'text/css', 'src/style.css')
-for (const name of ['logo', 'scan'])
-  file('/' + name + '.svg', 'image/svg+xml', 'src/' + name + '.svg')
-file(
-  '/font.woff2',
-  'font/woff2',
-  'node_modules/@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2',
-  true,
-)
-file('/tesseract.js', js, 'node_modules/tesseract.js/dist/tesseract.min.js')
-file('/ocr.js', js, 'node_modules/tesseract.js/dist/worker.min.js')
-file(
-  '/core.js',
-  js,
-  'node_modules/tesseract.js-core/tesseract-core-lstm.wasm.js',
-)
-file(
-  '/eng.traineddata.gz',
-  'application/octet-stream',
-  'node_modules/@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz',
-  true,
-)
-assets['/licenses.txt'] = [
-  'text/plain; charset=utf-8',
-  [
-    'tesseract.js/LICENSE.md',
-    'tesseract.js-core/LICENSE',
-    '@fontsource-variable/plus-jakarta-sans/LICENSE',
-  ]
-    .map((name) => name + '\n' + read('node_modules/' + name, 'utf8'))
-    .join('\n'),
+for (const [name, path] of Object.entries(files)) copy(path, 'docs/' + name)
+const licenses = [
+  'tesseract.js/LICENSE.md',
+  'tesseract.js-core/LICENSE',
+  '@fontsource-variable/plus-jakarta-sans/LICENSE',
+  'heic-to/LICENSE',
 ]
-const bundle = await build({
-  entryPoints: ['src/app.js'],
-  format: 'esm',
-  bundle: true,
-  write: false,
-})
-assets['/app.js'] = [js, bundle.outputFiles[0].text]
-writeFileSync('dist/assets.json', JSON.stringify(assets))
-await build({
-  entryPoints: ['src/worker.js'],
-  bundle: true,
-  format: 'esm',
-  outfile: 'dist/server/index.js',
-})
-console.log(
-  'Worker size (gzip):',
-  gzipSync(read('dist/server/index.js')).length,
+  .map((n) => n + '\n' + read('node_modules/' + n, 'utf8'))
+  .join('\n')
+write(
+  'docs/licenses.txt',
+  licenses + '\nHEIC decoder source: https://github.com/hoppergee/heic-to',
 )
+await build({
+  entryPoints: ['src/app.js'],
+  format: 'iife',
+  bundle: true,
+  outfile: 'docs/app.js',
+})
+let html = read('src/index.html', 'utf8')
+write('docs/index.html', html)
+write('docs/.nojekyll', '')
+// An entirely self-contained download. Use blob URLs for worker scripts
+// because file:// pages cannot load sibling scripts in a Web Worker.
+const embedded = {}
+for (const name of ['heic.js', 'ocr.js', 'core.js', 'eng.traineddata.gz'])
+  embedded[name] = read('docs/' + name, 'base64')
+const script = (code) =>
+  '<script>' + code.replace(/<\/script/gi, '<\\/script') + '\n</script>'
+const css = read('docs/style.css', 'utf8').replace(
+  './font.woff2',
+  'data:font/woff2;base64,' + read(font, 'base64'),
+)
+html = html
+  .replace(
+    '<link rel="stylesheet" href="./style.css" />',
+    () => '<style>' + css + '</style>',
+  )
+  .replace('<script defer src="./app.js"></script>', '')
+  .replace(
+    '<script src="./tesseract.js" defer></script>',
+    () =>
+      script('window.embedded=' + JSON.stringify(embedded)) +
+      script(read('docs/tesseract.js', 'utf8')) +
+      script(read('docs/app.js', 'utf8')),
+  )
+for (const name of ['logo', 'scan'])
+  html = html.replaceAll(
+    './' + name + '.svg',
+    'data:image/svg+xml;base64,' + read('docs/' + name + '.svg', 'base64'),
+  )
+write(
+  'docs/PanaloBaKo.html',
+  html.replace(
+    '</body>',
+    () => '<pre hidden>' + licenses.replaceAll('<', '&lt;') + '</pre></body>',
+  ),
+)
+copy('src/snapshot.json', 'docs/results.json')

@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>PanaloBaKo? · PCSO Lotto Checker</title>
+    <meta
+      name="description"
+      content="Scan or enter a standard PCSO six-number ticket and compare it with draw results on your device."
+    />
+    <link rel="icon" href="./logo.svg" />
+    <link rel="stylesheet" href="./style.css" />
+    <script defer src="./app.js"></script>
+  </head>
+  <body>
+    <header>
+      <nav>
+        <div class="brand">
+          <img src="./logo.svg" width="41" height="41" alt="" />Panalo<span
+            >BaKo?</span
+          >
+        </div>
+        <button id="help" class="plain">
+          <i data-icon="help"></i>How it works
+        </button>
+      </nav>
+    </header>
+    <main>
+      <div class="intro">
+        <h1>PCSO Lotto Checker</h1>
+        <p>Scan your ticket or enter your numbers to see if you won.</p>
+      </div>
+      <div class="layout">
+        <section class="card ticket">
+          <div id="scanner">
+            <img class="art" src="./scan.svg" width="400" height="158" alt="" />
+            <div class="pair">
+              <button id="camera" class="primary">
+                <i data-icon="camera"></i>Scan ticket
+              </button>
+              <button id="upload" class="secondary">
+                <i data-icon="upload"></i>Upload photo
+              </button>
+            </div>
+            <input
+              type="file"
+              id="take"
+              accept="image/*,.heic,.heif"
+              capture="environment"
+              hidden
+            />
+            <input type="file" id="pick" accept="image/*,.heic,.heif" hidden />
+            <small class="private"
+              ><i data-icon="lock"></i> Your photo stays on this device</small
+            >
+          </div>
+          <div id="scanned" hidden>
+            <div>
+              <strong id="readStatus" role="status"></strong>
+              <p id="readHint"></p>
+            </div>
+            <button
+              class="plain"
+              id="clear"
+              aria-label="Remove photo and clear numbers"
+            >
+              <i data-icon="close"></i>
+            </button>
+          </div>
+          <div id="editor" hidden>
+            <div id="photo">
+              <canvas
+                id="thumb"
+                aria-label="Ticket photo. Drag over the printed numbers to select a crop."
+              ></canvas>
+              <div id="selection" hidden></div>
+            </div>
+            <div class="tools">
+              <button class="plain" id="rotate">Rotate</button>
+              <button class="plain" id="full">Full photo</button>
+              <button class="secondary" id="rescan">Scan again</button>
+            </div>
+            <small
+              >Drag a box around the number rows to crop. Leave out the barcode
+              and price.</small
+            >
+          </div>
+          <div class="divider" id="divider">or enter manually</div>
+          <form autocomplete="off" id="ticket">
+            <div class="pair">
+              <label
+                >Game<span class="field"
+                  ><select id="game" required>
+                    <option value="" disabled>Select game</option></select
+                  ><i data-icon="down"></i></span
+              ></label>
+              <label
+                >Draw date<span class="field"
+                  ><input type="date" id="date" required /><i
+                    data-icon="calendar"
+                  ></i></span
+              ></label>
+            </div>
+            <div class="numbersTitle">
+              <strong>Your numbers</strong
+              ><button type="button" id="reset" class="plain">Clear</button>
+            </div>
+            <div id="lines"></div>
+            <button type="button" class="plain" id="add">
+              <i data-icon="plus"></i>Add line
+            </button>
+            <div id="manual" hidden>
+              <strong>Winning numbers</strong>
+              <p id="why"></p>
+              <div class="boxes"></div>
+            </div>
+            <p id="error" role="alert"></p>
+            <button class="primary" id="check">
+              <i data-icon="check"></i>Check numbers
+            </button>
+          </form>
+          <div id="outcome" tabindex="-1" hidden aria-live="polite"></div>
+        </section>
+        <section class="card latest">
+          <div class="top">
+            <h2><i data-icon="trophy"></i>Draw results</h2>
+            <button
+              class="plain"
+              id="refresh"
+              title="Refresh PCSO results"
+              aria-label="Refresh PCSO results"
+            >
+              <i data-icon="refresh"></i>
+            </button>
+          </div>
+          <div id="draws"></div>
+          <div class="source">
+            <a
+              href="https://www.pcso.gov.ph/SearchLottoResult.aspx"
+              target="_blank"
+              rel="noopener noreferrer"
+              >PCSO draw results <i data-icon="external"></i></a
+            ><small id="status" role="status"></small>
+          </div>
+        </section>
+      </div>
+      <footer>
+        <i data-icon="info"></i>Unofficial checker. Always verify your ticket
+        with PCSO before claiming or discarding it.
+      </footer>
+      <p class="download">
+        <a href="./PanaloBaKo.html" download id="download"
+          >Download offline checker</a
+        >
+      </p>
+    </main>
+    <dialog id="guide">
+      <div class="top">
+        <h2>How it works</h2>
+        <button class="plain" aria-label="Close" data-close>
+          <i data-icon="close"></i>
+        </button>
+      </div>
+      <h3>Read your ticket</h3>
+      <p>
+        Take a clear, upright photo of the printed receipt in good light.
+        Include the game and all six numbers on each line. Your browser reads
+        the image locally. You can also type or paste six numbers.
+      </p>
+      <h3>Confirm every line</h3>
+      <p>
+        Check the game, date and numbers against the printed ticket. Scanning
+        can miss lines. Select a recent result to fill in its game and date. For
+        missing draws, copy the winning numbers from PCSO. The offline checker
+        includes a dated archive. Re-download for updated results.
+      </p>
+      <h3>Check for a match</h3>
+      <p>
+        Three or more matches in any order qualify for a prize on a valid
+        standard line. Six matches means a possible jackpot share. PCSO confirms
+        payouts.
+      </p>
+      <p>
+        Supports standard and Lucky Pick lines for 6/42, 6/45, 6/49, 6/55 and
+        6/58. Check each advance draw separately. System plays, digit games and
+        ticket authentication are unsupported.
+      </p>
+      <a
+        href="https://www.pcso.gov.ph/SearchLottoResult.aspx"
+        target="_blank"
+        rel="noopener noreferrer"
+        >See official PCSO results <i data-icon="external"></i
+      ></a>
+    </dialog>
+    <dialog id="live">
+      <div class="top">
+        <h2>Scan ticket</h2>
+        <button class="plain" aria-label="Close camera" data-close>
+          <i data-icon="close"></i>
+        </button>
+      </div>
+      <video playsinline muted autoplay></video>
+      <p>Fit the ticket in the frame and hold still.</p>
+      <button class="primary" id="snap" disabled>
+        <i data-icon="camera"></i>Take photo
+      </button>
+    </dialog>
+    <script src="./tesseract.js" defer></script>
+  </body>
+</html>

@@ -8,15 +8,15 @@
       name="description"
       content="Scan or enter a standard PCSO six-number ticket and compare it with draw results on your device."
     />
-    <link rel="icon" href="/logo.svg" />
-    <link rel="stylesheet" href="/style.css" />
-    <script type="module" src="/app.js"></script>
+    <link rel="icon" href="./logo.svg" />
+    <link rel="stylesheet" href="./style.css" />
+    <script defer src="./app.js"></script>
   </head>
   <body>
     <header>
       <nav>
         <div class="brand">
-          <img src="/logo.svg" width="41" height="41" alt="" />Panalo<span
+          <img src="./logo.svg" width="41" height="41" alt="" />Panalo<span
             >BaKo?</span
           >
         </div>
@@ -33,7 +33,7 @@
       <div class="layout">
         <section class="card ticket">
           <div id="scanner">
-            <img class="art" src="/scan.svg" width="400" height="158" alt="" />
+            <img class="art" src="./scan.svg" width="400" height="158" alt="" />
             <div class="pair">
               <button id="camera" class="primary">
                 <i data-icon="camera"></i>Scan ticket
@@ -45,17 +45,16 @@
             <input
               type="file"
               id="take"
-              accept="image/*"
+              accept="image/*,.heic,.heif"
               capture="environment"
               hidden
             />
-            <input type="file" id="pick" accept="image/*" hidden />
+            <input type="file" id="pick" accept="image/*,.heic,.heif" hidden />
             <small class="private"
               ><i data-icon="lock"></i> Your photo stays on this device</small
             >
           </div>
           <div id="scanned" hidden>
-            <img id="thumb" alt="Ticket photo" />
             <div>
               <strong id="readStatus" role="status"></strong>
               <p id="readHint"></p>
@@ -67,6 +66,24 @@
             >
               <i data-icon="close"></i>
             </button>
+          </div>
+          <div id="editor" hidden>
+            <div id="photo">
+              <canvas
+                id="thumb"
+                aria-label="Ticket photo. Drag over the printed numbers to select a crop."
+              ></canvas>
+              <div id="selection" hidden></div>
+            </div>
+            <div class="tools">
+              <button class="plain" id="rotate">Rotate</button>
+              <button class="plain" id="full">Full photo</button>
+              <button class="secondary" id="rescan">Scan again</button>
+            </div>
+            <small
+              >Drag a box around the number rows to crop. Leave out the barcode
+              and price.</small
+            >
           </div>
           <div class="divider" id="divider">or enter manually</div>
           <form autocomplete="off" id="ticket">
@@ -106,7 +123,7 @@
         </section>
         <section class="card latest">
           <div class="top">
-            <h2><i data-icon="trophy"></i>Latest results</h2>
+            <h2><i data-icon="trophy"></i>Draw results</h2>
             <button
               class="plain"
               id="refresh"
@@ -131,6 +148,11 @@
         <i data-icon="info"></i>Unofficial checker. Always verify your ticket
         with PCSO before claiming or discarding it.
       </footer>
+      <p class="download">
+        <a href="./PanaloBaKo.html" download id="download"
+          >Download offline checker</a
+        >
+      </p>
     </main>
     <dialog id="guide">
       <div class="top">
@@ -141,15 +163,16 @@
       </div>
       <h3>Read your ticket</h3>
       <p>
-        Take a clear, upright photo in good light or upload one. Include the
-        game and all six numbers on each line. Your browser reads the image
-        locally. You can also type or paste six numbers.
+        Take a clear, upright photo of the printed receipt in good light.
+        Include the game and all six numbers on each line. Your browser reads
+        the image locally. You can also type or paste six numbers.
       </p>
       <h3>Confirm every line</h3>
       <p>
         Check the game, date and numbers against the printed ticket. Scanning
         can miss lines. Select a recent result to fill in its game and date. For
-        earlier draws, copy the winning numbers from PCSO.
+        missing draws, copy the winning numbers from PCSO. The offline checker
+        includes a dated archive. Re-download for updated results.
       </p>
       <h3>Check for a match</h3>
       <p>
@@ -182,6 +205,6 @@
         <i data-icon="camera"></i>Take photo
       </button>
     </dialog>
-    <script src="/tesseract.js" defer></script>
+    <script src="./tesseract.js" defer></script>
   </body>
 </html>

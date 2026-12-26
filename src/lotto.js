@@ -54,30 +54,72 @@ export function compare(game, date, line, draw) {
   ][hits.length]
   return { hits, tier }
 }
+function parsePrintedDate(s) {
+  const iso = s.match(/\b20\d\d-\d\d-\d\d\b/)
+  if (iso && validDate(iso[0])) return iso[0]
+  const m = s.match(/\b(\d{1,2})[./-](\d{1,2})[./-](20\d\d)\b/)
+  if (m && m[1] > 12) {
+    const d = m[3] + '-' + two(m[2]) + '-' + two(m[1])
+    if (validDate(d)) return d
+  }
+  const a = s.match(/\b(\d{1,2})[ .\/-]*([A-Za-z]{3})[ .\/-]*(\d{4}|\d{2})\b/)
+  const b = s.match(/\b([A-Za-z]{3})[ .\/-]+(\d{1,2})[ .\/-]+(\d{4}|\d{2})\b/)
+  if (!a && !b) return ''
+  const month =
+    'JAN FEB MAR APR MAY JUN JUL AUG SEP OCT NOV DEC'
+      .split(' ')
+      .indexOf((a ? a[2] : b[1]).toUpperCase()) + 1
+  const date =
+    '20' + (a || b)[3].slice(-2) + '-' + two(month) + '-' + two(a ? a[1] : b[2])
+  return validDate(date) ? date : ''
+}
 export function readTicket(text) {
-  const match = text.match(/\b6\s*[\/|]\s*(42|45|49|55|58)\b/)
-  const game = match ? Number(match[1]) : null
+  const gameText = text.toUpperCase()
+  const match = gameText.match(/\b6\s*[\/|]\s*(42|45|49|55|58)\b/)
+  const game = match
+    ? Number(match[1])
+    : /\bULTRA\b/.test(gameText)
+      ? 58
+      : /\bGRAND\b/.test(gameText)
+        ? 55
+        : /\bSUPER\s*LOTTO\b/.test(gameText)
+          ? 49
+          : /\bMEGA\s*LOTTO\b/.test(gameText)
+            ? 45
+            : null
   const lines = []
   let date = ''
-  for (const row of text.split(/[\r\n]+/)) {
-    if (/\bdraw\b/i.test(row)) {
-      const m = row.match(/\b(\d{1,2})[./-](\d{1,2})[./-](20\d\d)\b/)
-      const iso = row.match(/\b20\d\d-\d\d-\d\d\b/)
-      const candidate =
-        iso?.[0] ||
-        (m && m[1] > 12 ? m[3] + '-' + two(m[2]) + '-' + two(m[1]) : '')
-      if (validDate(candidate)) date = candidate
+  for (const row of gameText.split(/[\r\n]+/)) {
+    if (/\bDRAW\b/.test(row)) {
+      date = parsePrintedDate(row) || date
       continue
     }
-    // Never split long IDs, system plays, or dates into a six-number bet.
-    const parts = row
-      .replace(/([0-9])\s*[Oo](?=\d)/g, '$1 0')
-      .replace(/\b[Oo](?=\d)/g, '0')
-      .match(
-        /^\s*(?:[A-F][.):\-]?\s*)?((?:\d{1,2}[ \t.,:|–—-]+){5}\d{1,2})(?:\s*(?:LP|QP|S|R|[A-F]))?\s*$/i,
-      )
-    if (!parts) continue
-    const values = parts[1].match(/\d+/g).map(Number)
+    if (/START\s*:/.test(row)) {
+      const [start, end] = row.split(/END\s*:/)
+      if (end && parsePrintedDate(start) === parsePrintedDate(end))
+        date = parsePrintedDate(start)
+      continue
+    }
+    if (/PRICE|AGENT|PHP|SERIAL|TOTAL|VALID|TR:|AMOUNT/.test(row)) continue
+    const normalized = row
+      .trim()
+      .replace(/^[^\dA-Z]*[A-F]\s*[:.)\-]?\s*/, '')
+      .replace(/[\[(]?\s*(?:LP|QP|[IL1\[]P|L[PF]|S|R)[\])]?[.\s]*$/, '')
+      .replace(/\bO(?=\d)/g, '0')
+      .replace(/(?<=\d)O\b/g, '0')
+    if (/[^\d\s:.,;·°–—|()\-]/.test(normalized)) continue
+    const numbers = normalized.match(/\d+/g) || []
+    if (
+      numbers.some((n) => n.length > 4) ||
+      numbers.length < 4 ||
+      numbers.length > 6
+    )
+      continue
+    const values = numbers.flatMap((n) =>
+      n.length === 4 && numbers.length < 6
+        ? [+n.slice(0, 2), +n.slice(2)]
+        : [+n],
+    )
     if (validLine(game || 58, values)) lines.push(values)
   }
   return { game, date, lines }

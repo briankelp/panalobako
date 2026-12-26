@@ -4,9 +4,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node --use-env-proxy scripts/dev.js",
+    "dev": "npm run build && node --use-env-proxy scripts/dev.js",
     "test": "node --test",
-    "build": "node scripts/build.js"
+    "build": "node scripts/build.js",
+    "refresh": "node --use-env-proxy scripts/feed.js && npm run build"
   },
   "engines": {
     "node": ">=24.5.0"
@@ -15,10 +16,12 @@
     "@fontsource-variable/plus-jakarta-sans": "6.0.0",
     "@tesseract.js-data/eng": "1.0.0",
     "esbuild": "0.28.2",
+    "heic-to": "1.6.7",
     "tesseract.js": "7.0.0",
     "tesseract.js-core": "7.0.0"
   },
   "devDependencies": {
-    "jsdom": "27.4.0"
+    "jsdom": "27.4.0",
+    "playwright": "1.66.1"
   }
 }

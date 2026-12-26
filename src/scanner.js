@@ -1,106 +1,172 @@
-import { readTicket } from './lotto.js'
+import { decode, scaled, recognize } from './recognize.js'
 const $ = (id) => document.getElementById(id)
-function prepare(image) {
-  const canvas = document.createElement('canvas')
-  const factor = Math.min(2, 2400 / Math.max(image.width, image.height))
-  canvas.width = image.width * factor
-  canvas.height = image.height * factor
-  const ctx = canvas.getContext('2d')
-  ctx.fillStyle = 'white'
-  ctx.fillRect(0, 0, canvas.width, canvas.height)
-  ctx.filter = 'grayscale(1) contrast(1.35)'
-  ctx.drawImage(image, 0, 0, canvas.width, canvas.height)
-  return canvas
-}
 export function setupScanner({ start, load }) {
   let generation = 0,
-    active
-  const video = document.querySelector('video')
+    controller,
+    original,
+    crop,
+    anchor,
+    previous = {}
+  const video = document.querySelector('video'),
+    thumb = $('thumb')
   const status = (msg) => ($('readStatus').textContent = msg)
+  function resetCrop() {
+    crop = null
+    anchor = null
+    $('selection').hidden = true
+    $('rescan').textContent = 'Scan again'
+  }
   function release() {
     generation++
-    active?.terminate()
-    active = null
+    controller?.abort()
+    controller = null
     start(false)
+    $('rescan').disabled = $('rotate').disabled = false
   }
   $('clear').onclick = () => {
     release()
-    $('scanned').hidden = true
+    resetCrop()
+    previous = {}
+    original = null
+    thumb.width = thumb.height = 1
+    $('scanned').hidden = $('editor').hidden = true
     $('scanner').hidden = false
     $('divider').textContent = 'or enter manually'
-    $('thumb').removeAttribute('src')
     load(null)
   }
+  function draw() {
+    thumb.width = original.width
+    thumb.height = original.height
+    thumb.getContext('2d').drawImage(original, 0, 0)
+    resetCrop()
+  }
+  $('rotate').onclick = () => {
+    const result = document.createElement('canvas')
+    result.width = original.height
+    result.height = original.width
+    const ctx = result.getContext('2d')
+    ctx.translate(result.width, 0)
+    ctx.rotate(Math.PI / 2)
+    ctx.drawImage(original, 0, 0)
+    original = result
+    draw()
+    status('Ready to scan again')
+  }
+  $('full').onclick = resetCrop
+  function point(e) {
+    const rect = thumb.getBoundingClientRect()
+    const clamp = (x) => Math.max(0, Math.min(1, x))
+    return [
+      clamp((e.clientX - rect.left) / rect.width),
+      clamp((e.clientY - rect.top) / rect.height),
+    ]
+  }
+  thumb.onpointerdown = (e) => {
+    if (!e.isPrimary) return
+    resetCrop()
+    thumb.setPointerCapture(e.pointerId)
+    anchor = point(e)
+  }
+  thumb.onpointermove = (e) => {
+    if (!anchor || !e.isPrimary) return
+    const [x, y] = point(e)
+    const [u, v] = anchor
+    crop = {
+      left: Math.min(x, u),
+      top: Math.min(y, v),
+      width: Math.abs(x - u),
+      height: Math.abs(y - v),
+    }
+    $('selection').hidden = false
+    for (const [key, value] of Object.entries(crop))
+      $('selection').style[key] = value * 100 + '%'
+  }
+  thumb.onpointerup = () => {
+    anchor = null
+    if (!crop || crop.width < 0.08 || crop.height < 0.018) resetCrop()
+    else $('rescan').textContent = 'Scan crop'
+  }
+  thumb.onpointercancel = resetCrop
+  function region() {
+    if (!crop) return scaled(original, 1152)
+    const c = document.createElement('canvas')
+    c.width = Math.round(crop.width * original.width)
+    c.height = Math.round(crop.height * original.height)
+    c.getContext('2d').drawImage(
+      original,
+      -crop.left * original.width,
+      -crop.top * original.height,
+    )
+    return scaled(c, 1850, Math.min(3, Math.max(1, 950 / c.width)))
+  }
+  $('rescan').onclick = () => scan(null)
   async function scan(file) {
-    if (!file) return
-    const id = ++generation
+    if (!file && !original) return
+    release()
+    const id = generation
+    controller = new AbortController()
+    const { signal } = controller
     $('scanned').hidden = false
     $('scanner').hidden = true
     $('divider').textContent = 'Review your ticket'
-    $('readHint').textContent =
-      'Keep this tab open. First scan may take a moment.'
-    status('Loading scanner…')
+    $('readHint').textContent = 'The scanner runs on this device.'
+    status('Opening photo…')
     start(true)
+    $('rescan').disabled = $('rotate').disabled = true
     const timer = setTimeout(() => {
       if (generation !== id) return
       release()
       status('Scan timed out')
-      $('readHint').textContent = 'Try another photo or enter the ticket below.'
+      $('readHint').textContent = 'Crop around the numbers or enter them below.'
     }, 60000)
     try {
-      if (file.size > 25000000) throw Error('Large image')
-      const image = await createImageBitmap(file)
-      if (id !== generation) {
+      if (file) {
+        if (file.size > 30000000) throw Error('Large image')
+        const image = await decode(file)
+        if (id !== generation) {
+          image.close()
+          return
+        }
+        original = scaled(image, 2850)
         image.close()
-        return
+        draw()
+        $('editor').hidden = false
       }
-      const canvas = prepare(image)
-      image.close()
-      $('thumb').src = canvas.toDataURL('image/jpeg', 0.78)
-      const worker = await window.Tesseract.createWorker('eng', 1, {
-        workerPath: '/ocr.js',
-        corePath: '/core.js',
-        langPath: location.origin,
-        workerBlobURL: false,
-        logger: ({ status: phase, progress }) => {
-          if (id === generation && phase === 'recognizing text')
-            status('Reading ticket… ' + Math.round(progress * 100) + '%')
-        },
-      })
-      if (id !== generation) {
-        worker.terminate()
-        return
+      status('Finding number rows…')
+      await new Promise((resolve) => setTimeout(resolve, 25))
+      signal.throwIfAborted()
+      const ticket = await recognize(region(), signal, status)
+      signal.throwIfAborted()
+      if (!file) {
+        ticket.game ||= Number($('game').value) || previous.game
+        ticket.date ||= $('date').value || previous.date
       }
-      active = worker
-      await worker.setParameters({ tessedit_pageseg_mode: '6' })
-      const { data } = await worker.recognize(canvas)
-      let ticket = readTicket(data.text)
-      if (!ticket.lines.length && generation === id) {
-        await worker.setParameters({ tessedit_pageseg_mode: '11' })
-        const second = readTicket((await worker.recognize(canvas)).data.text)
-        if (second.lines.length)
-          ticket = {
-            ...second,
-            game: second.game || ticket.game,
-            date: second.date || ticket.date,
-          }
+      if (file || ticket.lines.length) {
+        previous = ticket
+        load(ticket)
       }
-      if (id !== generation) return
-      load(ticket)
       const count = ticket.lines.length
       status(
-        count
-          ? count + ' line' + (count === 1 ? '' : 's') + ' found'
-          : 'No complete lines found',
+        ticket.system
+          ? 'System play detected'
+          : count
+            ? count + ' line' + (count === 1 ? '' : 's') + ' found'
+            : 'Try a tighter crop',
       )
-      $('readHint').textContent = count
-        ? 'Confirm the game, draw date and every number. Add any missed lines.'
-        : 'Try a closer photo or type your numbers below.'
-    } catch {
-      if (generation === id) {
-        status('Couldn’t read this image')
+      $('readHint').textContent = ticket.system
+        ? 'Only standard six-number lines are supported.'
+        : count
+          ? (ticket.disputed
+              ? 'Two readings differ. Fill the blank boxes from the photo. '
+              : '') +
+            (ticket.reduced ? 'Text reader unavailable. ' : '') +
+            'Check the game, draw date and every digit before comparing.'
+          : 'Drag across the six numbers and tap Scan crop, or type them below.'
+    } catch (error) {
+      if (id === generation) {
+        status('Couldn’t open this photo')
         $('readHint').textContent =
-          'Try a clear JPG or PNG under 25 MB, or type your numbers below.'
+          'Try a JPG, HEIC or PNG under 30 MB, or enter your ticket below.'
       }
     } finally {
       clearTimeout(timer)
@@ -109,7 +175,7 @@ export function setupScanner({ start, load }) {
   }
   for (const input of [$('pick'), $('take')])
     input.onchange = () => {
-      scan(input.files[0])
+      if (input.files[0]) scan(input.files[0])
       input.value = ''
     }
   $('upload').onclick = () => $('pick').click()

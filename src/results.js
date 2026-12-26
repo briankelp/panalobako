@@ -40,20 +40,69 @@ export function parseResults(html) {
   return [...draws.values()].sort((a, b) => b.date.localeCompare(a.date))
 }
 
-let cached, pending
+export const lottoMatik = 'https://lottomatik.pcso.gov.ph/lotto-results'
+export function parseArchive(html, month) {
+  const data = JSON.parse(
+    html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/)?.[1],
+  ).props.pageProps
+  if (month && month !== data.month) throw Error('Wrong month')
+  const rows = data.draws || data.latestResults
+  const gamesByCode = { LOTTO42: 42, ML45: 45, SL49: 49, GL55: 55, UL58: 58 }
+  const draws = [],
+    keys = new Set()
+  for (const r of rows) {
+    if (!Object.hasOwn(gamesByCode, r.lottery)) continue
+    const draw = {
+      game: gamesByCode[r.lottery],
+      date: r.drawDate,
+      numbers: r.result.map(Number),
+    }
+    const key = draw.game + '/' + draw.date
+    if (
+      !validDraw(draw) ||
+      keys.has(key) ||
+      (month && !draw.date.startsWith(month + '-'))
+    )
+      throw Error('Bad archive data')
+    keys.add(key)
+    draws.push(draw)
+  }
+  if (!draws.length) throw Error('Empty draw archive')
+  return draws.sort((a, b) => b.date.localeCompare(a.date))
+}
 export async function results() {
-  if (cached && Date.now() - cached.at < 300000) return cached
-  if (!pending)
-    pending = (async () => {
-      const res = await fetch(source, {
-        signal: AbortSignal.timeout(9500),
+  const now = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 7)
+  const pages = [
+    [lottoMatik + '/' + now.replace('-', '/'), (s) => parseArchive(s, now)],
+    [source, parseResults],
+    [lottoMatik, parseArchive],
+  ]
+  const responses = await Promise.allSettled(
+    pages.map(async ([url, parse]) => {
+      const res = await fetch(url, {
+        signal: AbortSignal.timeout(8200),
         redirect: 'error',
       })
-      if (!res.ok) throw Error('PCSO unavailable')
-      cached = { draws: parseResults(await res.text()), at: Date.now() }
-      return cached
-    })().finally(() => {
-      pending = null
-    })
-  return pending
+      if (!res.ok) throw Error('Source unavailable')
+      return parse(await res.text())
+    }),
+  )
+  const map = new Map()
+  for (const r of responses)
+    if (r.status === 'fulfilled') {
+      for (const d of r.value) {
+        const k = d.game + '/' + d.date
+        if (
+          map.has(k) &&
+          [...map.get(k).numbers].sort().join() !== [...d.numbers].sort().join()
+        )
+          throw Error('Conflicting results')
+        map.set(k, d)
+      }
+    }
+  if (!map.size) throw Error('No results')
+  return {
+    draws: [...map.values()].sort((a, b) => b.date.localeCompare(a.date)),
+    at: Date.now(),
+  }
 }
