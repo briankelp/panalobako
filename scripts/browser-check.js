@@ -24,13 +24,34 @@ try {
     await page.goto(base + (offline ? 'PanaloBaKo.html' : ''))
     if (offline) await page.context().setOffline(true)
     await page.waitForSelector('.draw')
-    await page
-      .locator('#pick')
-      .setInputFiles({
-        name: 'sample.png',
-        mimeType: 'image/png',
-        buffer: readFileSync('test/sample.png'),
-      })
+    await page.click('#history')
+    await page.selectOption('#filterGame', '42')
+    await page.fill('#filterDate', '2026-12-24')
+    assert.equal(await page.locator('.draw').count(), 1)
+    assert.match(await page.innerText('.draw .prize'), /₱/)
+    await page.click('.draw')
+    assert.equal(await page.inputValue('#date'), '2026-12-24')
+    assert(await page.isVisible('#ticket'))
+    await page.click('#clear')
+    await page.click('#history')
+    await page.click('#theme')
+    assert.equal(await page.getAttribute('#theme', 'aria-pressed'), 'true')
+    await page.click('#enter')
+    assert(await page.isVisible('#game'))
+    await page.click('#clear')
+    assert(await page.evaluate(() => document.body.scrollWidth <= innerWidth))
+    assert(
+      !requests.some((r) =>
+        /tesseract\.js|ocr\.js|core\.js|heic\.js|simd\.js|traineddata/.test(
+          r.url(),
+        ),
+      ),
+    )
+    await page.locator('#pick').setInputFiles({
+      name: 'sample.png',
+      mimeType: 'image/png',
+      buffer: readFileSync('test/sample.png'),
+    })
     await page.waitForFunction(
       () =>
         document
@@ -41,17 +62,60 @@ try {
     )
     assert.equal(await page.inputValue('#game'), '42')
     assert.equal(await page.inputValue('#date'), '2026-12-24')
-    await page.click('#check')
+    assert(await page.isVisible('#outcome'))
     assert.deepEqual(await page.locator('#outcome strong').allTextContents(), [
       'Line 1 · 6/6 · Possible jackpot',
       'Line 2 · 3/6 · Possible Category IV prize',
       'Line 3 · 0/6 · No prize',
     ])
     assert(await page.evaluate(() => document.body.scrollWidth <= innerWidth))
+    await page.click('#edit')
+    assert(await page.isVisible('#ticket'))
+    await page.click('#check')
+    assert.equal(await page.locator('#outcome mark').count(), 9)
     await page.click('#rotate')
     await page.click('#clear')
     assert.equal(await page.locator('#lines input').count(), 6)
     assert(await page.isHidden('#outcome'))
+    if (!offline) {
+      // Feed a tilted three-line ticket to the actual camera preview.
+      await page.evaluate(
+        async (base) => {
+          const img = new Image()
+          img.src = 'data:image/png;base64,' + base
+          await img.decode()
+          const canvas = document.createElement('canvas')
+          canvas.width = img.width + 40
+          canvas.height = img.height + 80
+          const ctx = canvas.getContext('2d')
+          ctx.translate(canvas.width / 2, canvas.height / 2)
+          ctx.rotate((10 * Math.PI) / 180)
+          navigator.mediaDevices.getUserMedia = async () => {
+            const stream = canvas.captureStream(8)
+            const interval = setInterval(() => {
+              if (!stream.active) return clearInterval(interval)
+              ctx.fillStyle = 'white'
+              ctx.fillRect(-1000, -1000, 2000, 2000)
+              ctx.drawImage(img, -img.width / 2, -img.height / 2)
+            }, 125)
+            window.cameraStream = stream
+            return stream
+          }
+        },
+        readFileSync('test/sample.png', 'base64'),
+      )
+      await page.click('#camera')
+      await page.waitForSelector('#outcome', { timeout: 15000 })
+      assert.equal(await page.evaluate(() => window.cameraStream.active), false)
+      assert.equal(await page.inputValue('#date'), '2026-12-24')
+      assert.equal(await page.locator('#outcome mark').count(), 9)
+      assert.equal(await page.locator('#outcome strong').count(), 3)
+      await page.click('#clear')
+      assert.equal(
+        requests.filter((r) => r.url().endsWith('/ocr.js')).length,
+        1,
+      )
+    }
     assert.deepEqual(errors, [])
     assert(
       requests.every((r) => r.method() === 'GET' && r.url().startsWith(base)),

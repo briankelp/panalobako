@@ -1,4 +1,11 @@
-import { decode, scaled, recognize } from './recognize.js'
+import { detectRows } from './vision.js'
+import {
+  warmUp,
+  releaseReader,
+  decode,
+  scaled,
+  recognize,
+} from './recognize.js'
 const $ = (id) => document.getElementById(id)
 export function setupScanner({ start, load }) {
   let generation = 0,
@@ -18,7 +25,10 @@ export function setupScanner({ start, load }) {
   }
   function release() {
     generation++
-    controller?.abort()
+    if (controller) {
+      controller.abort()
+      releaseReader()
+    }
     controller = null
     start(false)
     $('rescan').disabled = $('rotate').disabled = false
@@ -31,7 +41,7 @@ export function setupScanner({ start, load }) {
     thumb.width = thumb.height = 1
     $('scanned').hidden = $('editor').hidden = true
     $('scanner').hidden = false
-    $('divider').textContent = 'or enter manually'
+
     load(null)
   }
   function draw() {
@@ -100,6 +110,10 @@ export function setupScanner({ start, load }) {
     return scaled(c, 1850, Math.min(3, Math.max(1, 950 / c.width)))
   }
   $('rescan').onclick = () => scan(null)
+  $('next').onclick = () => {
+    $('clear').click()
+    $('camera').click()
+  }
   async function scan(file) {
     if (!file && !original) return
     release()
@@ -108,7 +122,7 @@ export function setupScanner({ start, load }) {
     const { signal } = controller
     $('scanned').hidden = false
     $('scanner').hidden = true
-    $('divider').textContent = 'Review your ticket'
+
     $('readHint').textContent = 'The scanner runs on this device.'
     status('Opening photo…')
     start(true)
@@ -122,7 +136,8 @@ export function setupScanner({ start, load }) {
     try {
       if (file) {
         if (file.size > 30000000) throw Error('Large image')
-        const image = await decode(file)
+        warmUp()
+        const image = await decode(file, signal)
         if (id !== generation) {
           image.close()
           return
@@ -159,18 +174,25 @@ export function setupScanner({ start, load }) {
           ? (ticket.disputed
               ? 'Two readings differ. Fill the blank boxes from the photo. '
               : '') +
+            (ticket.uncertain
+              ? 'The readings differ. Check for missing or incorrect details. '
+              : '') +
             (ticket.reduced ? 'Text reader unavailable. ' : '') +
-            'Check the game, draw date and every digit before comparing.'
+            'Confirm every line, the game and the draw date against your ticket.'
           : 'Drag across the six numbers and tap Scan crop, or type them below.'
     } catch (error) {
       if (id === generation) {
+        releaseReader()
         status('Couldn’t open this photo')
         $('readHint').textContent =
           'Try a JPG, HEIC or PNG under 30 MB, or enter your ticket below.'
       }
     } finally {
       clearTimeout(timer)
-      if (id === generation) release()
+      if (id === generation) {
+        controller = null
+        release()
+      }
     }
   }
   for (const input of [$('pick'), $('take')])
@@ -180,6 +202,13 @@ export function setupScanner({ start, load }) {
     }
   $('upload').onclick = () => $('pick').click()
   const zone = $('scanner')
+  document.addEventListener('paste', (e) => {
+    const file = e.clipboardData.files?.[0]
+    if (!zone.hidden && file?.type.startsWith('image/')) {
+      e.preventDefault()
+      scan(file)
+    }
+  })
   zone.ondragover = (e) => {
     e.preventDefault()
     zone.classList.add('drag')
@@ -191,11 +220,7 @@ export function setupScanner({ start, load }) {
     scan(e.dataTransfer.files[0])
   }
   $('camera').onclick = async () => {
-    if (
-      !navigator.mediaDevices?.getUserMedia ||
-      matchMedia('(pointer:coarse)').matches
-    )
-      return $('take').click()
+    if (!navigator.mediaDevices?.getUserMedia) return $('take').click()
     $('camera').disabled = true
     try {
       video.srcObject = await navigator.mediaDevices.getUserMedia({
@@ -205,25 +230,73 @@ export function setupScanner({ start, load }) {
           height: { ideal: 1080 },
         },
       })
+      if (zone.hidden || document.hidden) return closeCamera()
       $('live').showModal()
     } catch {
+      closeCamera()
       $('take').click()
     } finally {
       $('camera').disabled = false
     }
   }
-  video.onloadedmetadata = () => ($('snap').disabled = false)
-  $('live').onclose = () => {
+  // Sample only a small preview. Run full OCR once, on the final frame.
+  let timer, last, stable
+  const hint = $('guidance')
+  const guidance = hint.textContent
+  const frame = document.createElement('canvas')
+  function inspect() {
+    if (!video.srcObject || !$('live').open || video.readyState < 2) return
+    const ratio = Math.min(
+      1,
+      640 / Math.max(video.videoWidth, video.videoHeight),
+    )
+    frame.width = Math.round(video.videoWidth * ratio)
+    frame.height = Math.round(video.videoHeight * ratio)
+    const ctx = frame.getContext('2d', { willReadFrequently: true })
+    ctx.drawImage(video, 0, 0, frame.width, frame.height)
+    const rows = detectRows(
+      ctx.getImageData(0, 0, frame.width, frame.height),
+    ).filter((r) => r.score > 0.94)
+    const key = rows.map((r) => r.numbers.join()).join('/')
+    stable =
+      key &&
+      key === last?.key &&
+      Math.abs(rows[0].y - last.y) < frame.height * 0.025
+        ? stable + 1
+        : 0
+    last = { key, y: rows[0]?.y }
+    hint.textContent = key ? 'Numbers found. Hold steady…' : guidance
+    if (stable >= 2) $('snap').click()
+  }
+  video.onplaying = () => {
+    clearInterval(timer)
+    $('snap').disabled = false
+    timer = setInterval(inspect, 500)
+  }
+  function closeCamera() {
+    clearInterval(timer)
+    last = null
+    frame.width = frame.height = 1
+    hint.textContent = guidance
     video.srcObject?.getTracks().forEach((t) => t.stop())
     video.srcObject = null
     $('snap').disabled = true
   }
+  $('live').onclose = closeCamera
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && $('live').open) $('live').close()
+  })
+  window.addEventListener('pagehide', () => {
+    closeCamera()
+    releaseReader()
+  })
   $('snap').onclick = () => {
     const canvas = document.createElement('canvas')
     canvas.width = video.videoWidth
     canvas.height = video.videoHeight
     canvas.getContext('2d').drawImage(video, 0, 0)
     $('live').close()
-    canvas.toBlob(scan, 'image/jpeg', 0.95)
+    closeCamera()
+    canvas.toBlob(scan, 'image/jpeg', 0.97)
   }
 }

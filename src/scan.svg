@@ -1,31 +1,41 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 158">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 320">
 <defs>
- <linearGradient id="paper" x2=".2" y2="1"><stop stop-color="#fff"/><stop offset=".82" stop-color="#f8faff"/><stop offset="1" stop-color="#dce5ff"/></linearGradient>
- <radialGradient id="yellow" cx=".34" cy=".18" r=".86"><stop stop-color="#fff7a9"/><stop offset=".38" stop-color="#ffdc32"/><stop offset=".78" stop-color="#ffb700"/><stop offset="1" stop-color="#f08800"/></radialGradient>
- <radialGradient id="blue" cx=".3" cy=".2" r=".82"><stop stop-color="#9cdcff"/><stop offset=".48" stop-color="#458aff"/><stop offset=".85" stop-color="#2350f0"/><stop offset="1" stop-color="#152fc0"/></radialGradient>
- <radialGradient id="pink" cx=".3" cy=".2" r=".82"><stop stop-color="#ffaaa6"/><stop offset=".53" stop-color="#ff626a"/><stop offset="1" stop-color="#d62c49"/></radialGradient>
- <linearGradient id="fade" x2="0" y2="1"><stop stop-color="#357dff" stop-opacity="0"/><stop offset="1" stop-color="#357dff" stop-opacity=".28"/></linearGradient>
- <filter id="shadow" x="-45%" y="-45%" width="200%" height="210%"><feDropShadow dx="0" dy="7" stdDeviation="6" flood-color="#25429c" flood-opacity=".21"/></filter>
- <path id="star" d="M0 -10Q1 -1 9 0Q1 1 0 10Q-1 1 -9 0Q-1 -1 0 -10"/>
- <pattern id="bars" width="14" height="15" patternUnits="userSpaceOnUse"><path d="M0 0v15M3 0v15M10 0v15" stroke="#334671" stroke-width="1.4"/><path d="M6 0v15" stroke="#334671" stroke-width="2.4"/></pattern>
+<radialGradient id="yellow" cx=".33" cy=".22" r=".81"><stop stop-color="#ffffb3"/><stop offset=".36" stop-color="#ffdf3c"/><stop offset=".69" stop-color="#ffb000"/><stop offset=".9" stop-color="#ef7100"/><stop offset="1" stop-color="#ffae17"/></radialGradient>
+<radialGradient id="red" cx=".33" cy=".22" r=".8"><stop stop-color="#ffb49b"/><stop offset=".36" stop-color="#ff695d"/><stop offset=".68" stop-color="#ff323d"/><stop offset=".9" stop-color="#af1226"/><stop offset="1" stop-color="#f9494a"/></radialGradient>
+<radialGradient id="blue" cx=".33" cy=".22" r=".8"><stop stop-color="#a2eaff"/><stop offset=".36" stop-color="#4facff"/><stop offset=".7" stop-color="#2467ee"/><stop offset=".91" stop-color="#133db2"/><stop offset="1" stop-color="#517ff5"/></radialGradient>
+<radialGradient id="white" cx=".44" cy=".2" r=".85"><stop stop-color="white"/><stop offset=".6" stop-color="#fffef7"/><stop offset="1" stop-color="#dfdfd6"/></radialGradient>
+<linearGradient id="paper" x2=".5" y2="1"><stop stop-color="white"/><stop offset=".68" stop-color="#faf8ed"/><stop offset="1" stop-color="#cde6d9"/></linearGradient>
+<linearGradient id="beam" x2="0" y2="1"><stop stop-color="#00ffb3" stop-opacity="0"/><stop offset="1" stop-color="#13ffb8" stop-opacity=".48"/></linearGradient>
+<filter id="shadow" x="-60%" y="-60%" width="220%" height="240%"><feDropShadow dx="3" dy="13" stdDeviation="9" flood-color="#001e20" flood-opacity=".38"/></filter>
+<filter id="blur"><feGaussianBlur stdDeviation="4"/></filter>
+<path id="glint" d="M0-14Q2-2 12 0Q2 2 0 14Q-2 2-12 0Q-2-2 0-14"/>
+<g id="ball">
+<circle r="52"/><path d="M-36-28Q-23-47 3-45Q-16-43-29-27Q-37-18-36-28" fill="#fff" opacity=".73"/>
+<circle r="30" fill="url(#white)"/>
+</g>
 </defs>
-<g fill="#507bff"><use href="#star" x="76" y="90"/><use href="#star" x="298" y="32"/><circle cx="49" cy="49" r="3"/><circle cx="345" cy="100" r="3"/></g>
-<g fill="#ffb900"><use href="#star" x="336" y="52"/><use href="#star" x="135" y="25"/><circle cx="64" cy="119" r="3"/><circle cx="309" cy="128" r="2"/></g>
-<g filter="url(#shadow)">
-<g transform="translate(100 52) rotate(-22)"><circle r="25" fill="url(#yellow)"/><circle cy="-2" r="15" fill="#fffcf4"/><text y="5" fill="#172343" font-family="Arial,sans-serif" text-anchor="middle" font-size="20" font-weight="900">7</text></g>
-<g transform="translate(308 79) rotate(21)"><circle r="20" fill="url(#pink)"/><circle cy="-2" r="12" fill="#fff"/><text y="3" fill="#192444" font-family="Arial,sans-serif" text-anchor="middle" font-size="13" font-weight="900">24</text></g>
-<g transform="translate(146 22) rotate(-10 54 57)">
-<path d="M2 0H109Q114 0 114 5V81a6 6 0 0 0 0 12V109L107 114 100 109 93 114 86 109 79 114 72 109 65 114 58 109 51 114 44 109 37 114 30 109 23 114 16 109 9 114 0 109V93a6 6 0 0 0 0-12V5Q0 0 2 0" fill="url(#paper)"/>
-<path d="M0 6Q0 0 6 0H108Q114 0 114 6V27H0Z" fill="#2c5af2"/>
-<text x="57" y="20" fill="#fff" font-family="Arial,sans-serif" text-anchor="middle" font-style="italic" font-size="17" font-weight="900" letter-spacing="1">LOTTO</text>
-<use href="#star" fill="#ffd332" transform="translate(15 14) scale(.76)"/><use href="#star" fill="#ffd332" transform="translate(99 14) scale(.76)"/>
-<path stroke="#abbde3" stroke-width="3" stroke-linecap="round" d="M14 37H48M75 37H100M14 67H67M77 67H99"/>
-<text x="57" y="56" fill="#20375c" text-anchor="middle" font-weight="bold" font-size="11" font-family="monospace">07 12 18 24 36 42</text>
-<path d="M10 77H104" stroke="#b7c2d7" stroke-dasharray="4 3"/>
-<path d="M14 84H100V100H14Z" fill="url(#bars)"/>
+<g fill="#ffdc53"><use href="#glint" x="92" y="89"/><use href="#glint" x="425" y="116"/><use href="#glint" x="364" y="276"/><path d="m121 41 7-4 8 18-6 2zM39 214l17-8 3 6-17 6zM444 251l13-11 4 6-11 9z"/></g>
+<g fill="#fff"><use href="#glint" transform="translate(383 48) scale(.65)"/><use href="#glint" transform="translate(67 262) scale(.75)"/><use href="#glint" transform="translate(49 132) scale(.55)"/></g>
+<path d="M99 132q12 3 17 14m304 47q16-10 22-4M169 265q6 12 20 11M301 24l5 5" fill="none" stroke="#47e4b4" stroke-width="6"/>
+<g filter="url(#shadow)" font-family="Arial,sans-serif" font-weight="bold" text-anchor="middle">
+<g transform="translate(354 93) scale(.82)"><use href="#ball" fill="url(#red)"/><text fill="#192539" transform="rotate(23)" y="12" font-size="34">25</text></g>
+<g transform="translate(250 157) rotate(11)" fill="#1c3035">
+<path d="M-91-104Q-91-111-84-111H84Q91-111 91-104V112l-7-5-7 5-7-5-7 5-7-5-7 5-7-5-7 5-7-5-7 5-7-5-7 5-7-5-7 5-7-5-7 5-7-5-7 5-7-5-7 5-7-5-7 5-7-5-7 5-7-5-7 5Z" fill="url(#paper)"/>
+<path d="M-63-89l3.5 6 7 1-5 5 1 7-6.5-3-6.5 3 1-7-5-5 7-1Z" fill="#009469"/>
+<text y="-70" x="12" font-size="23" letter-spacing="-1">LOTTO 6/58</text>
+<path d="M-76-55H76M-76 22H76" stroke="#869691" stroke-width="1.5" stroke-dasharray="5 4"/>
+<text y="-24" font-size="16" word-spacing="4">09 15 21 26 32 48</text>
+<text y="3" font-size="16" word-spacing="4">05 12 17 28 39 54</text>
+<path d="M-70 38h73m-73 10h46m51-10h43" stroke="#9ca7a4" stroke-width="4"/>
+<path d="M-65 62h132v24h-132Z" fill="#1c3035"/>
+<path d="M-63 74H67" stroke="white" stroke-width="25" stroke-dasharray="2 1 3 4 1 2 1 2 3 1 1 4 2 3"/>
 </g>
-<g transform="translate(268 114) rotate(16)"><circle r="29" fill="url(#blue)"/><circle cx="-2" cy="-3" r="17" fill="#f8fbff"/><text x="-2" y="4" fill="#12203e" font-family="Arial,sans-serif" text-anchor="middle" font-size="19" font-weight="900">42</text></g>
 </g>
-<path d="M144 36h-12q-5 0-5 5v12m0 49v12q0 5 5 5h12m111-83h12q5 0 5 5v12" stroke="#2861ff" stroke-width="4" fill="none" stroke-linecap="round"/>
-<path fill="url(#fade)" d="M120 48H280V83H120Z"/><path stroke="#2876ff" stroke-width="3" stroke-linecap="round" d="M119 83H281"/>
-</svg>
+<path d="M123 91v-22q0-8 8-8h23m199 0h23q8 0 8 8v22m0 124v22q0 8-8 8h-23m-199 0h-23q-8 0-8-8v-22" fill="none" stroke="white" stroke-width="5" stroke-linecap="round"/>
+<path d="M123 93h261v65H123Z" fill="url(#beam)"/>
+<path d="M112 158H395" stroke="#00e788" stroke-width="10" filter="url(#blur)"/>
+<path d="M112 158H395" stroke="#69ffc0" stroke-width="5" stroke-linecap="round"/><path d="M112 158H395" stroke="white" stroke-width="1.5"/>
+<g filter="url(#shadow)" font-family="Arial,sans-serif" font-weight="bold" text-anchor="middle" fill="#102537">
+<g transform="translate(126 225) scale(1.15)"><use href="#ball" fill="url(#yellow)"/><text transform="rotate(-15)" y="17" font-size="47">7</text></g>
+<g transform="translate(335 236) scale(.85)"><use href="#ball" fill="url(#blue)"/><text transform="rotate(15)" y="12" font-size="35">42</text></g>
+</g></svg>

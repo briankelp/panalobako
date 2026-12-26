@@ -284,7 +284,8 @@ export function detectRows(image) {
       const mid = (row[0].y + row[5].y) / 2
       const prev = candidates.find((r) => Math.abs(r.y - mid) < row[0].h * 0.65)
       if (prev && prev.score >= score) continue
-      const data = { numbers, score, y: mid }
+      const angle = Math.atan2(row[5].y - row[0].y, row[5].x - row[0].x)
+      const data = { numbers, score, y: mid, angle }
       if (prev) Object.assign(prev, data)
       else candidates.push(data)
     }

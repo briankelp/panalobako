@@ -14,10 +14,10 @@
     "node": ">=24.5.0"
   },
   "dependencies": {
+    "@discourse/heic": "1.0.0",
     "@fontsource-variable/plus-jakarta-sans": "6.0.0",
     "@tesseract.js-data/eng": "1.0.0",
     "esbuild": "0.28.2",
-    "heic-to": "1.6.7",
     "tesseract.js": "7.0.0",
     "tesseract.js-core": "7.0.0"
   },

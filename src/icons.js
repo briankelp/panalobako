@@ -1,4 +1,15 @@
 const paths = {
+  moon: '<path d="M21 14a9.2 9.2 0 0 1-11-11A9.3 9.3 0 1 0 21 14Z"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/>',
+  right: '<path d="m9 6 6 6-6 6"/>',
+  keyboard:
+    '<rect x="2" y="5" width="20" height="14" rx="3"/><path d="M6 9h.1m4 0h.1m4 0h.1m4 0h.1M6 12h.1m4 0h.1m4 0h.1m4 0h.1M9 15h6"/>',
+  photo:
+    '<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m4 18 5-5 3 3 5-6 4 5"/>',
+  history: '<path d="M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v5l3 2"/>',
+  download:
+    '<path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3M12 3v12m-5-5 5 5 5-5"/>',
+
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.4 9a2.7 2.7 0 1 1 4.2 2.3Q12 12.3 12 13.4M12 16.5h.01"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9h.01"/>',
   camera:

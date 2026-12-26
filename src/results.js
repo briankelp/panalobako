@@ -1,5 +1,14 @@
 import { source, games, validDraw, two } from './lotto.js'
 
+function prize(amount, count) {
+  const fields = {}
+  const value = String(amount).replace(/,/g, '')
+  if (/^\d{1,12}(?:\.\d{1,2})?$/.test(value) && Number(value) > 0)
+    fields.jackpot = Number(value)
+  if (/^\d{1,7}$/.test(String(count))) fields.winners = Number(count)
+  return fields
+}
+
 export function parseResults(html) {
   const table = html.match(
     /<table\b[^>]*search-lotto-result-table[^>]*>([\s\S]*?)<\/table>/i,
@@ -30,6 +39,7 @@ export function parseResults(html) {
       game,
       date: [year, two(month), two(day)].join('-'),
       numbers: combo.split('-').map(Number),
+      ...prize(cells[3], cells[4]),
     }
     const key = game + draw.date
     if (!validDraw(draw) || draws.has(key))
@@ -56,6 +66,7 @@ export function parseArchive(html, month) {
       game: gamesByCode[r.lottery],
       date: r.drawDate,
       numbers: r.result.map(Number),
+      ...prize(r.jackpot, r.totalWinners),
     }
     const key = draw.game + '/' + draw.date
     if (
@@ -97,7 +108,7 @@ export async function results() {
           [...map.get(k).numbers].sort().join() !== [...d.numbers].sort().join()
         )
           throw Error('Conflicting results')
-        map.set(k, d)
+        map.set(k, { ...map.get(k), ...d })
       }
     }
   if (!map.size) throw Error('No results')

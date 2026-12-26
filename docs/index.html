@@ -20,137 +20,183 @@
             >BaKo?</span
           >
         </div>
-        <button id="help" class="plain">
+        <button id="help" aria-label="How it works" class="plain">
           <i data-icon="help"></i>How it works
+        </button>
+
+        <button
+          class="plain"
+          id="theme"
+          aria-label="Dark mode"
+          aria-pressed="false"
+        >
+          <i data-icon="moon"></i>
         </button>
       </nav>
     </header>
     <main>
-      <div class="intro">
-        <h1>PCSO Lotto Checker</h1>
-        <p>Scan your ticket or enter your numbers to see if you won.</p>
-      </div>
-      <div class="layout">
-        <section class="card ticket">
-          <div id="scanner">
-            <img class="art" src="./scan.svg" width="400" height="158" alt="" />
-            <div class="pair">
-              <button id="camera" class="primary">
-                <i data-icon="camera"></i>Scan ticket
+      <section id="scanner">
+        <img class="art" src="./scan.svg" width="500" height="320" alt="" />
+        <div class="heroText">
+          <div class="eyebrow">PCSO LOTTO CHECKER</div>
+          <h1>Did you <em>win?</em></h1>
+          <p>Scan your ticket to check every line in seconds.</p>
+        </div>
+        <div class="actions">
+          <button id="camera" class="primary">
+            <i data-icon="camera"></i>Scan ticket
+          </button>
+          <button id="upload" class="secondary">
+            <i data-icon="photo"></i>Upload photo
+          </button>
+        </div>
+        <div class="subactions">
+          <button id="enter" class="plain">
+            <i data-icon="keyboard"></i>Enter numbers
+          </button>
+          <small><i data-icon="lock"></i>Photos stay on your device</small>
+        </div>
+        <input
+          type="file"
+          id="take"
+          accept="image/*,.heic,.heif"
+          capture="environment"
+          hidden
+        />
+        <input type="file" id="pick" accept="image/*,.heic,.heif" hidden />
+      </section>
+      <section id="review" class="card" hidden>
+        <div class="top">
+          <h2 id="reviewTitle">Your ticket</h2>
+          <button class="plain" id="clear">
+            <i data-icon="close"></i>Start over
+          </button>
+        </div>
+        <div class="reviewGrid">
+          <div id="preview" hidden>
+            <div id="scanned" hidden>
+              <div>
+                <strong id="readStatus" role="status"></strong>
+                <p id="readHint"></p>
+              </div>
+            </div>
+            <div id="editor" hidden>
+              <div id="photo">
+                <canvas
+                  id="thumb"
+                  aria-label="Ticket photo. Drag over the printed numbers to select a crop."
+                ></canvas>
+                <div id="selection" hidden></div>
+              </div>
+              <div class="tools">
+                <button class="plain" id="rotate">Rotate</button>
+                <button class="plain" id="full">Full photo</button>
+                <button class="secondary" id="rescan">Scan again</button>
+              </div>
+              <small
+                >Drag a box around the number rows to crop. Leave out the
+                barcode and price.</small
+              >
+            </div>
+          </div>
+          <div id="comparison">
+            <div id="outcome" tabindex="-1" hidden aria-live="polite"></div>
+            <div id="resultActions" hidden>
+              <button class="secondary" id="edit">
+                <i data-icon="keyboard"></i>Edit ticket
               </button>
-              <button id="upload" class="secondary">
-                <i data-icon="upload"></i>Upload photo
+              <button class="primary" id="next">
+                <i data-icon="camera"></i>Scan another
               </button>
             </div>
-            <input
-              type="file"
-              id="take"
-              accept="image/*,.heic,.heif"
-              capture="environment"
-              hidden
-            />
-            <input type="file" id="pick" accept="image/*,.heic,.heif" hidden />
-            <small class="private"
-              ><i data-icon="lock"></i> Your photo stays on this device</small
-            >
+            <form autocomplete="off" id="ticket">
+              <div class="pair">
+                <label
+                  >Game<span class="field"
+                    ><select id="game" required>
+                      <option value="" disabled>Select game</option></select
+                    ><i data-icon="down"></i></span
+                ></label>
+                <label
+                  >Draw date<span class="field"
+                    ><input type="date" id="date" required /><i
+                      data-icon="calendar"
+                    ></i></span
+                ></label>
+              </div>
+              <div class="numbersTitle">
+                <strong>Your numbers</strong
+                ><button type="button" id="reset" class="plain">Clear</button>
+              </div>
+              <div id="lines"></div>
+              <button type="button" class="plain" id="add">
+                <i data-icon="plus"></i>Add line
+              </button>
+              <div id="manual" hidden>
+                <strong>Winning numbers</strong>
+                <p id="why"></p>
+                <div class="boxes"></div>
+              </div>
+              <p id="error" role="alert"></p>
+              <button class="primary" id="check">
+                <i data-icon="check"></i>Check numbers
+              </button>
+            </form>
           </div>
-          <div id="scanned" hidden>
-            <div>
-              <strong id="readStatus" role="status"></strong>
-              <p id="readHint"></p>
-            </div>
-            <button
-              class="plain"
-              id="clear"
-              aria-label="Remove photo and clear numbers"
-            >
-              <i data-icon="close"></i>
-            </button>
-          </div>
-          <div id="editor" hidden>
-            <div id="photo">
-              <canvas
-                id="thumb"
-                aria-label="Ticket photo. Drag over the printed numbers to select a crop."
-              ></canvas>
-              <div id="selection" hidden></div>
-            </div>
-            <div class="tools">
-              <button class="plain" id="rotate">Rotate</button>
-              <button class="plain" id="full">Full photo</button>
-              <button class="secondary" id="rescan">Scan again</button>
-            </div>
-            <small
-              >Drag a box around the number rows to crop. Leave out the barcode
-              and price.</small
-            >
-          </div>
-          <div class="divider" id="divider">or enter manually</div>
-          <form autocomplete="off" id="ticket">
-            <div class="pair">
-              <label
-                >Game<span class="field"
-                  ><select id="game" required>
-                    <option value="" disabled>Select game</option></select
-                  ><i data-icon="down"></i></span
-              ></label>
-              <label
-                >Draw date<span class="field"
-                  ><input type="date" id="date" required /><i
-                    data-icon="calendar"
-                  ></i></span
-              ></label>
-            </div>
-            <div class="numbersTitle">
-              <strong>Your numbers</strong
-              ><button type="button" id="reset" class="plain">Clear</button>
-            </div>
-            <div id="lines"></div>
-            <button type="button" class="plain" id="add">
-              <i data-icon="plus"></i>Add line
-            </button>
-            <div id="manual" hidden>
-              <strong>Winning numbers</strong>
-              <p id="why"></p>
-              <div class="boxes"></div>
-            </div>
-            <p id="error" role="alert"></p>
-            <button class="primary" id="check">
-              <i data-icon="check"></i>Check numbers
-            </button>
-          </form>
-          <div id="outcome" tabindex="-1" hidden aria-live="polite"></div>
-        </section>
-        <section class="card latest">
-          <div class="top">
-            <h2><i data-icon="trophy"></i>Draw results</h2>
-            <button
-              class="plain"
-              id="refresh"
-              title="Refresh PCSO results"
-              aria-label="Refresh PCSO results"
-            >
-              <i data-icon="refresh"></i>
-            </button>
+        </div>
+      </section>
+      <section class="latest">
+        <div class="top">
+          <h2>
+            <i data-icon="trophy"></i
+            ><span id="resultsTitle">Latest draws</span>
+          </h2>
+          <button class="secondary" id="history" aria-expanded="false">
+            <i data-icon="history"></i>Draw history
+          </button>
+          <button
+            class="plain"
+            id="refresh"
+            title="Refresh PCSO results"
+            aria-label="Refresh PCSO results"
+          >
+            <i data-icon="refresh"></i>
+          </button>
+        </div>
+        <div id="filters" hidden>
+          <label
+            >Game<select id="filterGame">
+              <option value="">All games</option>
+            </select></label
+          ><label>Draw date<input type="date" id="filterDate" /></label>
+          <button class="plain" id="resetFilters">Reset</button>
+        </div>
+        <div class="card list">
+          <div class="columns">
+            <span>Game</span><span>Winning numbers</span
+            ><span>Jackpot prize</span><span>Winners</span>
           </div>
           <div id="draws"></div>
-          <div class="source">
-            <a
-              href="https://www.pcso.gov.ph/SearchLottoResult.aspx"
-              target="_blank"
-              rel="noopener noreferrer"
-              >PCSO draw results <i data-icon="external"></i></a
-            ><small id="status" role="status"></small>
-          </div>
-        </section>
-      </div>
+          <button class="plain" id="more" hidden>
+            Show more draws<i data-icon="down"></i>
+          </button>
+        </div>
+        <div class="source">
+          <a
+            href="https://www.pcso.gov.ph/SearchLottoResult.aspx"
+            target="_blank"
+            rel="noopener noreferrer"
+            >PCSO draw results <i data-icon="external"></i></a
+          ><small id="status" role="status"></small>
+        </div>
+      </section>
       <footer>
         <i data-icon="info"></i>Unofficial checker. Always verify your ticket
         with PCSO before claiming or discarding it.
       </footer>
       <p class="download">
         <a href="./PanaloBaKo.html" download id="download"
-          >Download offline checker</a
+          ><i data-icon="download"></i>Download offline checker</a
         >
       </p>
     </main>
@@ -164,15 +210,18 @@
       <h3>Read your ticket</h3>
       <p>
         Take a clear, upright photo of the printed receipt in good light.
-        Include the game and all six numbers on each line. Your browser reads
-        the image locally. You can also type or paste six numbers.
+        Include the game, draw date and all six numbers on each line. Hold still
+        for auto capture or tap Take photo. You can also drop or paste a photo
+        on the start screen. Your browser reads the image locally. You can also
+        type or paste six numbers.
       </p>
       <h3>Confirm every line</h3>
       <p>
-        Check the game, date and numbers against the printed ticket. Scanning
-        can miss lines. Select a recent result to fill in its game and date. For
-        missing draws, copy the winning numbers from PCSO. The offline checker
-        includes a dated archive. Re-download for updated results.
+        Complete scans are checked automatically. Check the game, date and
+        numbers against the printed ticket. Use Edit ticket for corrections.
+        Scanning can miss lines. Select a recent result to fill in its game and
+        date. For missing draws, copy the winning numbers from PCSO. The offline
+        checker includes a dated archive. Re-download for updated results.
       </p>
       <h3>Check for a match</h3>
       <p>
@@ -199,12 +248,14 @@
           <i data-icon="close"></i>
         </button>
       </div>
-      <video playsinline muted autoplay></video>
-      <p>Fit the ticket in the frame and hold still.</p>
+      <div class="viewfinder"><video playsinline muted autoplay></video></div>
+      <p id="guidance" role="status">
+        Center the game, numbers and draw date. Hold steady for auto capture.
+      </p>
       <button class="primary" id="snap" disabled>
         <i data-icon="camera"></i>Take photo
       </button>
     </dialog>
-    <script src="./tesseract.js" defer></script>
+    <!-- offline-scripts -->
   </body>
 </html>

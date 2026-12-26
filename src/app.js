@@ -31,7 +31,8 @@ function selectLatest() {
 function merge(rows) {
   const map = new Map(draws.map((d) => [key(d), d]))
   for (const d of rows)
-    if (validDraw(d) && typeof d.game === 'number') map.set(key(d), d)
+    if (validDraw(d) && typeof d.game === 'number')
+      map.set(key(d), { ...map.get(key(d)), ...d })
   draws = [...map.values()]
     .sort((a, b) => b.date.localeCompare(a.date) || b.game - a.game)
     .slice(0, 3000)
@@ -48,31 +49,107 @@ function balls(d) {
     '</span>'
   )
 }
+const pesos = new Intl.NumberFormat('en-PH', {
+  style: 'currency',
+  currency: 'PHP',
+})
+let limit = 10
 function renderDraws() {
+  const history = !$('filters').hidden
+  const gameFilter = Number($('filterGame').value),
+    dateFilter = $('filterDate').value
+  const rows = history
+    ? draws.filter(
+        (d) =>
+          (!gameFilter || gameFilter === d.game) &&
+          (!dateFilter || dateFilter === d.date),
+      )
+    : Object.keys(games)
+        .reverse()
+        .map((game) => draws.find((d) => d.game === Number(game)))
+        .filter(Boolean)
+  $('more').hidden = rows.length <= limit
   $('draws').replaceChildren()
-  for (const game of Object.keys(games).reverse().map(Number)) {
-    const d = draws.find((d) => d.game === game)
-    if (!d) continue
+  if (!rows.length) $('draws').textContent = 'No saved draw for this selection.'
+  for (const d of rows.slice(0, limit)) {
+    const game = d.game
     const button = document.createElement('button')
-    button.className = 'draw'
-    button.title = 'Select this game and date'
+    button.className = 'draw ' + games[game].color
+    button.title =
+      'Check numbers for ' + label(game) + ' on ' + dateText(d.date)
     button.innerHTML =
-      '<span class="rowTitle">' +
+      '<span class="rowTitle"><span>' +
       label(game) +
-      '<time>' +
+      '</span><time>' +
       dateText(d.date) +
       '</time></span>' +
-      balls(d)
+      balls(d) +
+      '<span class="prize">' +
+      (Number.isFinite(d.jackpot) ? pesos.format(d.jackpot) : '—') +
+      '</span><span class="winners">' +
+      (Number.isInteger(d.winners)
+        ? d.winners + '<span> winner' + (d.winners === 1 ? '' : 's') + '</span>'
+        : '—') +
+      '</span>' +
+      icon('right')
     button.onclick = () => {
       untouched = false
       $('game').value = game
       $('date').value = d.date
-      update(true)
-      $('ticket').scrollIntoView({ block: 'center' })
-      $('lines').querySelector('input').focus({ preventScroll: true })
+      showForm()
     }
     $('draws').append(button)
   }
+}
+function showForm() {
+  $('scanner').hidden = true
+  $('review').hidden = false
+  update(true)
+  $('review').scrollIntoView({ block: 'start' })
+  $('lines').querySelector('input').focus({ preventScroll: true })
+}
+$('enter').onclick = showForm
+$('edit').onclick = () => {
+  clearOutcome()
+  $('game').focus()
+}
+$('more').onclick = () => {
+  limit += 10
+  renderDraws()
+}
+function filter() {
+  limit = 10
+  renderDraws()
+}
+$('filterGame').onchange = $('filterDate').onchange = filter
+$('filterDate').max = today()
+$('resetFilters').onclick = () => {
+  $('filterGame').value = $('filterDate').value = ''
+  filter()
+}
+$('history').onclick = () => {
+  const open = $('filters').hidden
+  $('filters').hidden = !open
+  $('history').setAttribute('aria-expanded', open)
+  $('resultsTitle').textContent = open ? 'Draw history' : 'Latest draws'
+  $('history').innerHTML =
+    icon(open ? 'close' : 'history') + (open ? 'Latest draws' : 'Draw history')
+  filter()
+}
+function theme(dark) {
+  document.documentElement.classList.toggle('dark', dark)
+  $('theme').setAttribute('aria-pressed', dark)
+  $('theme').innerHTML = icon(dark ? 'sun' : 'moon')
+}
+try {
+  theme(localStorage.getItem('theme') === 'dark')
+} catch {}
+$('theme').onclick = () => {
+  const dark = !document.documentElement.classList.contains('dark')
+  theme(dark)
+  try {
+    localStorage.setItem('theme', dark ? 'dark' : 'light')
+  } catch {}
 }
 async function refresh() {
   if (window.embedded || window.location.protocol === 'file:') {
@@ -115,7 +192,7 @@ async function refresh() {
       localStorage.setItem('pcso-draws', JSON.stringify(draws))
     } catch {}
     renderDraws()
-    if (JSON.stringify(old) !== JSON.stringify(getDraw())) update(true)
+    if (old?.numbers.join() !== getDraw()?.numbers.join()) update(true)
     $('status').textContent = 'Through ' + dateText(draws[0].date)
   } catch {
     $('status').textContent =
@@ -125,6 +202,11 @@ async function refresh() {
   }
 }
 function clearOutcome() {
+  $('reviewTitle').textContent = $('preview').hidden
+    ? 'Enter numbers'
+    : 'Review ticket'
+  $('resultActions').hidden = true
+  $('ticket').hidden = false
   $('error').textContent = ''
   $('outcome').hidden = true
   $('outcome').replaceChildren()
@@ -229,7 +311,7 @@ function values(group) {
   return [...group.children].map((i) => Number(i.value))
 }
 function submit(e) {
-  e.preventDefault()
+  e?.preventDefault()
   clearOutcome()
   const game = currentGame(),
     date = $('date').value
@@ -300,17 +382,24 @@ function submit(e) {
       icon('external') +
       '</a>',
   )
+  $('reviewTitle').textContent = 'Your results'
+  $('ticket').hidden = true
+  $('resultActions').hidden = false
   report.hidden = false
   report.focus({ preventScroll: true })
-  report.scrollIntoView({ block: 'center' })
+  $('review').scrollIntoView({ block: 'start' })
 }
 
+if (!window.offlineDraws) {
+  try {
+    merge(JSON.parse(localStorage.getItem('pcso-draws') || '[]'))
+  } catch {}
+}
 merge(window.offlineDraws || snapshot)
-try {
-  merge(JSON.parse(localStorage.getItem('pcso-draws') || '[]'))
-} catch {}
-for (const game of Object.keys(games))
+for (const game of Object.keys(games)) {
   $('game').add(new Option(label(game), game))
+  $('filterGame').add(new Option(label(game), game))
+}
 $('game').value = '42'
 selectLatest()
 $('game').onchange = () => {
@@ -329,8 +418,7 @@ $('ticket').oninput = () => {
 $('ticket').onsubmit = submit
 $('add').onclick = () => addLine().focus()
 $('reset').onclick = () => {
-  if (!$('scanned').hidden) $('clear').click()
-  else setLines()
+  setLines()
   update(true)
 }
 $('refresh').onclick = refresh
@@ -346,16 +434,36 @@ refresh()
 setupScanner({
   start(busy) {
     untouched = false
-    $('ticket').inert = busy
     $('check').disabled = busy
-    clearOutcome()
+    $('draws').inert = busy
+    if (busy) {
+      $('preview').hidden = $('review').hidden = false
+      clearOutcome()
+      $('review').classList.add('busy')
+      $('review').scrollIntoView({ block: 'start' })
+    } else $('review').classList.remove('busy')
   },
   load(ticket) {
+    $('preview').hidden = $('review').hidden = !ticket
     if (ticket) {
       $('game').value = ticket.game || ''
       $('date').value = ticket.date || ''
+    } else {
+      untouched = true
+      $('game').value = '42'
+      selectLatest()
     }
     setLines(ticket?.lines)
     update(true)
+    if (
+      ticket?.lines.length &&
+      !ticket.uncertain &&
+      !ticket.disputed &&
+      !ticket.reduced &&
+      !ticket.system &&
+      getDraw() &&
+      ticket.lines.every((line) => validLine(currentGame(), line))
+    )
+      submit()
   },
 })

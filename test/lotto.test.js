@@ -61,7 +61,13 @@ test('parse PCSO table only, rejecting corrupt or conflicting draws', () => {
     '</table>'
   const html = table(row + '<tr><td>3D Lotto 2PM</td><td>6-6-6</td></tr>')
   assert.deepEqual(parseResults(html), [
-    { game: 45, date: '2025-01-03', numbers: [6, 4, 31, 20, 2, 36] },
+    {
+      game: 45,
+      date: '2025-01-03',
+      numbers: [6, 4, 31, 20, 2, 36],
+      jackpot: 100,
+      winners: 0,
+    },
   ])
   for (const bad of [
     row,

@@ -1,6 +1,6 @@
 # PanaloBaKo?
 
-[Open the PCSO checker](https://briankelp.github.io/panalobako/) or [download the standalone HTML file](https://briankelp.github.io/panalobako/PanaloBaKo.html) to use offline. Save the file and open it in a browser. Scan an upright photo, use the camera on HTTPS, or type a line of numbers. Check the game, printed draw date and **every** line before comparing. A result button selects its game and date. The checker highlights matches, including lower prize categories.
+[Open the PCSO checker](https://briankelp.github.io/panalobako/) or [download the standalone HTML file](https://briankelp.github.io/panalobako/PanaloBaKo.html) to use offline. Save the file and open it in a browser. Scan an upright photo, use the camera on HTTPS, or type a line of numbers. Use **Draw history** to filter the archive by game or date. Complete scans with a matching draw show a comparison automatically. Confirm the game, printed draw date and **every** line before relying on a result. Use **Edit ticket** to correct the reading. A result button selects its game and date. The checker highlights matches, including lower prize categories.
 
 ## What counts
 
@@ -22,18 +22,24 @@ Check advance draws one at a time. System bets, digit games, barcode validation,
 
 Use the printed terminal receipt. Keep all six digit pairs on a single horizontal line, with the draw date in view. The [PCSO terminal printing requirements, page 72](https://www.pcso.gov.ph/pcsofiles/bidding/2022/09/BAC20220912001.pdf#page=72) distinguish these rows from serial numbers and transaction details. A [published Ultra Lotto receipt](https://x.com/binotblabla/status/1050361622869331970) illustrates the older start and end date layout.
 
-The browser can open JPEG, PNG and HEIC/HEIF photos. For a hard-to-read receipt, rotate it upright or drag around the printed row and select **Scan crop**. Cropping replaces the displayed lines on a successful scan. Recheck game and date after cropping. Add missed lines manually.
+Hold the ticket steady for auto capture or tap **Take photo**. The preview runs the digit detector twice per second at up to 640 pixels, with three consecutive stable readings required for hands-free capture. You can also drop or paste an image on the home screen. The browser can open JPEG, PNG and HEIC/HEIF photos. For a hard-to-read receipt, rotate it upright or drag around the printed row and select **Scan crop**. Cropping replaces the displayed lines on a successful scan. Recheck game and date after cropping. Add missed lines manually.
 
-- Local contrast filtering reduces the pink security background. A geometric detector finds six pairs of printed digits and checks the gaps to reject longer serials.
+- Local contrast filtering reduces the pink security background. The angle of the printed rows guides automatic straightening. A geometric detector finds six pairs of printed digits and checks the gaps to reject longer serials.
 - A small neural network trained on synthetic font samples reads the digits. A separate [Tesseract.js](https://github.com/naptha/tesseract.js) pass reads ticket text. Game suggestions can come from the text, the Ultra logo layout or a number above 55. Glare, torn digits, unusual fonts and perspective can still lead to wrong suggestions. Check all fields.
 - The scanner never selects a reading based on the winning numbers. It may leave disputed digits blank. Only a valid line and a matching game and date can produce a comparison.
-- Photos, OCR text and entries stay in the tab. Only public draws are retained in local storage. The hosted app requests static files and a public draw archive. The standalone version contains its own models and archive and can run without a connection.
+- Photos, OCR text and entries stay in the tab. Local storage holds the public draws and theme preference. The hosted app requests static files and a public draw archive. The standalone version contains its own models and archive and can run without a connection.
+
+## Recognition performance
+
+The checker uses a compact digit classifier plus the quantized English LSTM from Tesseract.js. The hosted build loads text recognition on demand, chooses the SIMD core where supported, and reuses one worker for up to 45 seconds after a scan. It starts loading the text reader while opening the image. A separate WebAssembly worker handles HEIC when native decoding fails. The standalone download includes the portable scalar OCR core to keep a single compatible copy.
+
+This follows the [Tesseract.js performance guidance](https://github.com/naptha/tesseract.js/blob/master/docs/performance.md). We also considered [PaddleOCR mobile recognition](https://paddlepaddle.github.io/PaddleX/3.8/en/pipeline_usage/tutorials/ocr_pipelines/OCR.html). The English PP-OCRv5 mobile recognizer alone is listed at 7.5 MB and needs an inference runtime and text regions. The existing Tesseract data file is about 3 MB compressed. These are package sizes, not an accuracy comparison. No remote inference service is used.
 
 ## Draw data and hosting
 
 GitHub Pages serves `main /docs`. The [daily workflow](https://github.com/briankelp/panalobako/actions/workflows/draws.yml) checks [PCSO](https://www.pcso.gov.ph/SearchLottoResult.aspx) and [LottoMatik](https://lottomatik.pcso.gov.ph/lotto-results) at approximately 9:38 PM, 11:38 PM and 6:38 AM Philippine time. It commits validated public results and updates the offline file. The initial 830 draws came from the monthly archives covering December 2025 through December 25, 2026. No paid OCR, application server, database or private keys are required.
 
-The refresh button reads the published archive. Check the latest date displayed. Scheduled jobs can be delayed or paused, and PCSO can change its page format. If a draw is missing, enter the winning numbers from PCSO. Download a fresh offline copy for new draws.
+The refresh button reads the published archive, including jackpot and winner data when available. Check the latest date displayed. Scheduled jobs can be delayed or paused, and PCSO can change its page format. If a draw is missing, enter the winning numbers from PCSO. Download a fresh offline copy for new draws.
 
 ## Development
 
@@ -45,8 +51,8 @@ npm test
 npm run dev
 ```
 
-Open http://localhost:3000. Restart after changes. For the browser suite, install Chromium with `npx playwright install chromium` or set `CHROMIUM_PATH` to an existing executable, then run `npm run test:browser`. It exercises desktop and mobile layouts, a synthetic three-line receipt, and offline operation.
+Open http://localhost:3000. Restart after changes. For the browser suite, install Chromium with `npx playwright install chromium` or set `CHROMIUM_PATH` to an existing executable, then run `npm run test:browser`. It exercises desktop and mobile layouts, a synthetic three-line receipt, a tilted camera stream, archive filters, and offline operation.
 
-Run `npm run build` and commit the generated `docs/` files with source changes. Run `npm run refresh` for an immediate archive update. License details are in [docs/licenses.txt](docs/licenses.txt). The [HEIC decoder](https://github.com/hoppergee/heic-to) is included as a separate module, replaceable through the build script.
+Run `npm run build` and commit the generated `docs/` files with source changes. Run `npm run refresh` for an immediate archive update. License details are in [docs/licenses.txt](docs/licenses.txt). The [HEIC decoder](https://github.com/discourse/jSquash) is included as a separate module, replaceable through the build script.
 
 To reproduce the digit model, run `npm ci`, `node generate.js`, and `python train.py` from the training directory with NumPy and scikit-learn installed. Font availability affects the results. Only synthetic glyphs are used in training. Keep personal tickets outside this public repository.

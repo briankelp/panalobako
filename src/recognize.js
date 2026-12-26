@@ -1,16 +1,33 @@
 import { adaptive, detectRows, outlinedUltra } from './vision.js'
 import { readTicket, validLine } from './lotto.js'
 
-export async function decode(file) {
+export async function decode(file, signal) {
   try {
     return await createImageBitmap(file)
   } catch (error) {
     if (!/hei[cf]/i.test(file.type + ' ' + file.name)) throw error
-    const path = window.embedded
-      ? 'data:text/javascript;base64,' + window.embedded['heic.js']
-      : './heic.js'
-    const { heicTo } = await import(path)
-    return heicTo({ blob: file, type: 'bitmap' })
+    const inline =
+      window.embedded &&
+      URL.createObjectURL(
+        new Blob([atob(window.embedded['heic.js'])], {
+          type: 'application/javascript',
+        }),
+      )
+    const worker = new Worker(inline || './heic.js', { type: 'module' })
+    try {
+      return await new Promise((resolve, reject) => {
+        signal.throwIfAborted()
+        signal.addEventListener('abort', () => reject(signal.reason), {
+          once: true,
+        })
+        worker.onmessage = ({ data }) => (data ? resolve(data) : reject(error))
+        worker.onerror = () => reject(error)
+        worker.postMessage(file)
+      })
+    } finally {
+      worker.terminate()
+      if (inline) URL.revokeObjectURL(inline)
+    }
   }
 }
 export function scaled(image, longest = 1650, upscale = 1) {
@@ -28,7 +45,14 @@ function localWorker(urls) {
   if (!window.embedded)
     return {
       workerPath: './ocr.js',
-      corePath: './core.js',
+      corePath: WebAssembly.validate(
+        new Uint8Array([
+          0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10,
+          10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11,
+        ]),
+      )
+        ? './simd.js'
+        : './core.js',
       langPath: new URL('.', location.href).href,
     }
   const file = window.embedded
@@ -49,21 +73,103 @@ function localWorker(urls) {
     langPath: 'https://offline.invalid',
   }
 }
+// Keep one engine warm across corrections and consecutive tickets.
+// Abort, worker errors and an idle page all release its memory.
+let engine, idle
+function dispose(entry) {
+  if (!entry || engine !== entry) return
+  clearTimeout(idle)
+  engine = null
+  entry.worker?.terminate()
+  entry.urls.forEach((url) => URL.revokeObjectURL(url))
+}
+async function textReader() {
+  if (!window.Tesseract) {
+    const script = document.createElement('script')
+    script.src = './tesseract.js'
+    await new Promise((resolve, reject) => {
+      script.onload = resolve
+      script.onerror = reject
+      document.head.append(script)
+    })
+  }
+  return window.Tesseract
+}
+export function warmUp() {
+  if (engine) {
+    clearTimeout(idle)
+    return engine
+  }
+  const entry = (engine = { urls: [] })
+  entry.ready = textReader()
+    .then((reader) =>
+      reader.createWorker('eng', 1, {
+        ...localWorker(entry.urls),
+        workerBlobURL: false,
+        errorHandler: () => dispose(entry),
+      }),
+    )
+    .then((worker) => {
+      if (engine !== entry) {
+        worker.terminate()
+        return null
+      }
+      entry.worker = worker
+      return worker
+    })
+    .catch(() => {
+      dispose(entry)
+      return null
+    })
+  return entry
+}
+export function releaseReader() {
+  dispose(engine)
+}
 export async function recognize(canvas, signal, progress) {
-  const { width, height } = canvas
-  const pixels = canvas.getContext('2d').getImageData(0, 0, width, height)
-  const candidates = detectRows(pixels)
+  // Estimate the print angle from the detected six-pair baselines. Leave
+  // straight receipts alone and keep the corners when levelling a tilted one.
+  let pixels = canvas
+    .getContext('2d')
+    .getImageData(0, 0, canvas.width, canvas.height)
+  let candidates = detectRows(pixels)
+  const angles = candidates.map((row) => row.angle).sort((a, b) => a - b)
+  const angle = angles[Math.floor(angles.length / 2)]
+  if (Math.abs(angle) > 0.036) {
+    const level = document.createElement('canvas')
+    const w = canvas.width,
+      h = canvas.height,
+      c = Math.cos(angle),
+      s = Math.abs(Math.sin(angle))
+    level.width = Math.ceil(w * c + h * s)
+    level.height = Math.ceil(h * c + w * s)
+    const ctx = level.getContext('2d', { willReadFrequently: true })
+    ctx.fillStyle = 'white'
+    ctx.fillRect(0, 0, level.width, level.height)
+    ctx.translate(level.width / 2, level.height / 2)
+    ctx.rotate(-angle)
+    ctx.drawImage(canvas, -w / 2, -h / 2)
+    const straight = ctx.getImageData(0, 0, level.width, level.height)
+    const rows = detectRows(straight)
+    if (rows.length >= candidates.length) {
+      pixels = straight
+      candidates = rows
+      canvas = level
+    }
+  }
   const ultra = outlinedUltra(pixels, candidates[0])
   const mask = adaptive(pixels, 0.7)
-  const clean = scaled(canvas)
+  const clean = document.createElement('canvas')
+  clean.width = canvas.width
+  clean.height = canvas.height
   for (let i = 0; i < mask.length; i++)
     pixels.data.fill(mask[i] ? 0 : 255, i * 4, i * 4 + 3)
   clean.getContext('2d').putImageData(pixels, 0, 0)
   const ticket = { game: null, date: '', lines: [] }
   let worker,
     system = false
-  const urls = []
-  const stop = () => worker?.terminate()
+  const entry = warmUp()
+  const stop = () => dispose(entry)
   signal.addEventListener('abort', stop)
   try {
     progress(
@@ -71,22 +177,25 @@ export async function recognize(canvas, signal, progress) {
         ? 'Reading game and draw date…'
         : 'Looking for number rows…',
     )
-    worker = await window.Tesseract.createWorker('eng', 1, {
-      ...localWorker(urls),
-      workerBlobURL: false,
-    })
+    worker = await entry.ready
+    if (!worker) throw Error('OCR unavailable')
     signal.throwIfAborted()
     for (const [page, mode] of [
       [clean, '6'],
       [canvas, '11'],
-      [scaled(clean, 2600, 2), '11'],
+      [null, '11'],
     ]) {
       await worker.setParameters({ tessedit_pageseg_mode: mode })
-      const { data } = await worker.recognize(page)
+      const { data } = await worker.recognize(page || scaled(clean, 2600, 2))
       signal.throwIfAborted()
       if (/\b(?:SYS(?:TEM)?\s*:?\s*(?:[789]|1[0-2]|5R)|5R)\b/i.test(data.text))
         system = true
       const parsed = readTicket(data.text)
+      if (
+        (ticket.game && parsed.game && ticket.game !== parsed.game) ||
+        (ticket.date && parsed.date && ticket.date !== parsed.date)
+      )
+        ticket.uncertain = true
       ticket.game ||= parsed.game
       ticket.date ||= parsed.date
       if (parsed.lines.length > ticket.lines.length) ticket.lines = parsed.lines
@@ -100,11 +209,11 @@ export async function recognize(canvas, signal, progress) {
     }
   } catch (error) {
     signal.throwIfAborted()
+    stop()
     ticket.reduced = true
   } finally {
     signal.removeEventListener('abort', stop)
-    stop()
-    urls.forEach((u) => URL.revokeObjectURL(u))
+    if (engine === entry) idle = setTimeout(stop, 45000)
   }
   if (
     !ticket.game &&
@@ -119,7 +228,24 @@ export async function recognize(canvas, signal, progress) {
   const rows = candidates.filter(
     (c) => c.score > 0.9 && validLine(ticket.game || 58, c.numbers),
   )
-  if (rows.length && rows.length >= ticket.lines.length) {
+  if (
+    rows.length &&
+    ticket.lines.length &&
+    rows.length !== ticket.lines.length
+  ) {
+    // A missing row shifts later indices. Don't blank correct digits just
+    // because a second reader skipped the preceding line.
+    const printed = rows.map((r) => r.numbers)
+    const [short, long] =
+      printed.length < ticket.lines.length
+        ? [printed, ticket.lines]
+        : [ticket.lines, printed]
+    if (
+      short.some((line) => !long.some((other) => other.join() === line.join()))
+    )
+      ticket.uncertain = true
+    ticket.lines = long
+  } else if (rows.length) {
     // Keep the two independent readings separate. Never fill in a digit
     // by comparing it to the winning combination.
     ticket.lines = rows.map((r, i) => {

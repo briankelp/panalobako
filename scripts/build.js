@@ -18,24 +18,35 @@ const files = {
   'core.js': 'node_modules/tesseract.js-core/tesseract-core-lstm.wasm.js',
   'eng.traineddata.gz':
     'node_modules/@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz',
-  'heic.js': 'node_modules/heic-to/dist/csp/heic-to.js',
+  'simd.js': 'node_modules/tesseract.js-core/tesseract-core-simd-lstm.wasm.js',
 }
 for (const [name, path] of Object.entries(files)) copy(path, 'docs/' + name)
-const licenses = [
-  'tesseract.js/LICENSE.md',
-  'tesseract.js-core/LICENSE',
-  '@fontsource-variable/plus-jakarta-sans/LICENSE',
-  'heic-to/LICENSE',
-]
-  .map((n) => n + '\n' + read('node_modules/' + n, 'utf8'))
-  .join('\n')
-write(
-  'docs/licenses.txt',
-  licenses + '\nHEIC decoder source: https://github.com/hoppergee/heic-to',
-)
+const licenses =
+  [
+    'tesseract.js/LICENSE.md',
+    'tesseract.js-core/LICENSE',
+    '@fontsource-variable/plus-jakarta-sans/LICENSE',
+    '@discourse/heic/LICENSE',
+  ]
+    .map((n) => n + '\n' + read('node_modules/' + n, 'utf8'))
+    .join('\n') +
+  '\nHEIC decoder source: https://github.com/discourse/jSquash' +
+  '\nlibheif: https://github.com/strukturag/libheif' +
+  '\nlibde265: https://github.com/strukturag/libde265\n' +
+  read('src/LGPL-2.1.txt', 'utf8')
+write('docs/licenses.txt', licenses)
+await build({
+  entryPoints: ['src/heic-worker.js'],
+  format: 'esm',
+  bundle: true,
+  minify: true,
+  loader: { '.wasm': 'binary' },
+  outfile: 'docs/heic.js',
+})
 await build({
   entryPoints: ['src/app.js'],
   format: 'iife',
+  minify: true,
   bundle: true,
   outfile: 'docs/app.js',
 })
@@ -60,7 +71,7 @@ html = html
   )
   .replace('<script defer src="./app.js"></script>', '')
   .replace(
-    '<script src="./tesseract.js" defer></script>',
+    '<!-- offline-scripts -->',
     () =>
       '<script id="offline-archive">window.offlineDraws=' +
       read('src/snapshot.json', 'utf8') +
