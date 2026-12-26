@@ -15,3 +15,17 @@ writeFileSync(
   '[\n' + rows.map((r) => '  ' + JSON.stringify(r)).join(',\n') + '\n]\n',
 )
 console.log(rows.length, 'draws through', rows[0].date)
+
+const path = 'docs/PanaloBaKo.html'
+const html = readFileSync(path, 'utf8')
+const marker = '<script id="offline-archive">'
+const start = html.indexOf(marker)
+const end = html.indexOf('</script>', start)
+if (start < 0 || end < 0) throw Error('Missing offline draw list')
+writeFileSync(
+  path,
+  html.slice(0, start + marker.length) +
+    'window.offlineDraws=' +
+    readFileSync('src/snapshot.json', 'utf8') +
+    html.slice(end),
+)

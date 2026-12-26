@@ -1,6 +1,6 @@
 # PanaloBaKo?
 
-A private, mobile-friendly PCSO ticket checker. Scan an upright photo, use the camera on HTTPS, or type a line of numbers. Check the game, printed draw date and **every** line before comparing. A result button selects its game and date. The checker highlights matches, including lower prize categories.
+[Open the PCSO checker](https://briankelp.github.io/panalobako/) or [download the standalone HTML file](https://briankelp.github.io/panalobako/PanaloBaKo.html) to use offline. Save the file and open it in a browser. Scan an upright photo, use the camera on HTTPS, or type a line of numbers. Check the game, printed draw date and **every** line before comparing. A result button selects its game and date. The checker highlights matches, including lower prize categories.
 
 ## What counts
 
@@ -18,16 +18,26 @@ The links below are PCSO's game rules. Typical draws are at 9 PM Philippine time
 
 Check advance draws one at a time. System bets, digit games, barcode validation, purchases and prize claims are outside the supported flow. The sample image is a synthetic test fixture.
 
-## Data and privacy
+## Scanning printed tickets
 
-- A single serverless Worker serves the app and reads the [PCSO results table](https://www.pcso.gov.ph/SearchLottoResult.aspx) on demand. A warm instance reuses its response for five minutes. No scheduler, database, account API, third-party OCR service or paid key is needed.
-- The browser bundles [Tesseract.js](https://github.com/naptha/tesseract.js) with its local WebAssembly engine and English model. The Worker serves these files on the same origin. Ticket pixels, extracted text and your picks stay in the tab. The app saves only public draw rows in local storage. Clear the photo or close the tab when finished.
-- Public results are limited to PCSO's default table and draws previously seen on this device. A small dated snapshot from PCSO (retrieved 2026-12-26) is included so matching dates can still be checked if refresh fails. No result is substituted across dates or games. If the exact draw is missing, check the official site and enter its winning numbers yourself. Manual comparisons are labeled.
-- The public HTML format may change, and PCSO may delay results or restrict automated access. Check the dates shown. Update the parser in `src/results.js` and its tests if the table changes. The scanner conservatively skips unclear lines and ambiguous dates. A clear, well-lit crop of the number lines works best.
+Use the printed terminal receipt. Keep all six digit pairs on a single horizontal line, with the draw date in view. The [PCSO terminal printing requirements, page 72](https://www.pcso.gov.ph/pcsofiles/bidding/2022/09/BAC20220912001.pdf#page=72) distinguish these rows from serial numbers and transaction details. A [published Ultra Lotto receipt](https://x.com/binotblabla/status/1050361622869331970) illustrates the older start and end date layout.
 
-## Run locally
+The browser can open JPEG, PNG and HEIC/HEIF photos. For a hard-to-read receipt, rotate it upright or drag around the printed row and select **Scan crop**. Cropping replaces the displayed lines on a successful scan. Recheck game and date after cropping. Add missed lines manually.
 
-Use Node 24.5 or newer with npm.
+- Local contrast filtering reduces the pink security background. A geometric detector finds six pairs of printed digits and checks the gaps to reject longer serials.
+- A small neural network trained on synthetic font samples reads the digits. A separate [Tesseract.js](https://github.com/naptha/tesseract.js) pass reads ticket text. Game suggestions can come from the text, the Ultra logo layout or a number above 55. Glare, torn digits, unusual fonts and perspective can still lead to wrong suggestions. Check all fields.
+- The scanner never selects a reading based on the winning numbers. It may leave disputed digits blank. Only a valid line and a matching game and date can produce a comparison.
+- Photos, OCR text and entries stay in the tab. Only public draws are retained in local storage. The hosted app requests static files and a public draw archive. The standalone version contains its own models and archive and can run without a connection.
+
+## Draw data and hosting
+
+GitHub Pages serves `main /docs`. The [daily workflow](https://github.com/briankelp/panalobako/actions/workflows/draws.yml) checks [PCSO](https://www.pcso.gov.ph/SearchLottoResult.aspx) and [LottoMatik](https://lottomatik.pcso.gov.ph/lotto-results) at approximately 9:38 PM, 11:38 PM and 6:38 AM Philippine time. It commits validated public results and updates the offline file. The initial 830 draws came from the monthly archives covering December 2025 through December 25, 2026. No paid OCR, application server, database or private keys are required.
+
+The refresh button reads the published archive. Check the latest date displayed. Scheduled jobs can be delayed or paused, and PCSO can change its page format. If a draw is missing, enter the winning numbers from PCSO. Download a fresh offline copy for new draws.
+
+## Development
+
+Use Node 24.5 or newer and npm.
 
 ```sh
 npm ci
@@ -35,10 +45,8 @@ npm test
 npm run dev
 ```
 
-Open http://localhost:3000. The development command builds once and serves the same Worker through a Node adapter. Restart after edits. Run `npm run build` to generate `dist/server/index.js`. Third-party license texts are served at `/licenses.txt`.
+Open http://localhost:3000. Restart after changes. For the browser suite, install Chromium with `npx playwright install chromium` or set `CHROMIUM_PATH` to an existing executable, then run `npm run test:browser`. It exercises desktop and mobile layouts, a synthetic three-line receipt, and offline operation.
 
-## Hosting
+Run `npm run build` and commit the generated `docs/` files with source changes. Run `npm run refresh` for an immediate archive update. License details are in [docs/licenses.txt](docs/licenses.txt). The [HEIC decoder](https://github.com/hoppergee/heic-to) is included as a separate module, replaceable through the build script.
 
-The private Sites deployment uses the tracked project manifest and the generated Worker. GitHub holds the source. A GitHub push alone does not deploy it.
-
-For a separate Cloudflare Workers Free deployment, use the included `wrangler.jsonc` with the [Wrangler CLI](https://developers.cloudflare.com/workers/wrangler/). Run `npm ci`, then `npx wrangler deploy` in an authenticated account. A standard workers.dev URL can be public, so configure access controls if needed. Stay on the Free plan and review [Workers limits](https://developers.cloudflare.com/workers/platform/limits/) before deploying. Hosting quotas and account access rules can change.
+To reproduce the digit model, run `npm ci`, `node generate.js`, and `python train.py` from the training directory with NumPy and scikit-learn installed. Font availability affects the results. Only synthetic glyphs are used in training. Keep personal tickets outside this public repository.

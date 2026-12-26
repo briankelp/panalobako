@@ -84,16 +84,30 @@ async function refresh() {
   $('refresh').disabled = true
   $('status').textContent = 'Updating…'
   try {
-    const archiveOnly = window.location.hostname.endsWith('.github.io')
-    const r = await fetch(archiveOnly ? './results.json' : './api/results', {
-      cache: 'no-cache',
-      signal: AbortSignal.timeout(13000),
-    })
-    if (!r.ok) throw Error()
-    const { draws: live, at } = archiveOnly
-      ? { draws: await r.json(), at: Date.now() }
-      : await r.json()
-    if (!live?.length || !live.every(validDraw)) throw Error()
+    // Pages can lag behind updates made by GitHub Actions. Use the
+    // public archive on main and fall back to the copy shipped on Pages.
+    const sources = ['./results.json']
+    if (window.location.hostname === 'briankelp.github.io')
+      sources.unshift(
+        'https://raw.githubusercontent.com/briankelp/panalobako/main/docs/results.json',
+      )
+    let live
+    for (const url of sources) {
+      try {
+        const response = await fetch(url, {
+          cache: 'no-cache',
+          signal: AbortSignal.timeout(6000),
+          credentials: 'omit',
+        })
+        if (!response.ok) continue
+        const rows = await response.json()
+        if (Array.isArray(rows) && rows.length && rows.every(validDraw)) {
+          live = rows
+          break
+        }
+      } catch {}
+    }
+    if (!live) throw Error('Archive unavailable')
     const old = getDraw()
     merge(live)
     if (untouched) selectLatest()
@@ -102,17 +116,7 @@ async function refresh() {
     } catch {}
     renderDraws()
     if (JSON.stringify(old) !== JSON.stringify(getDraw())) update(true)
-    const clock = new Date(at).toLocaleTimeString('en-US', {
-      timeZone: 'Asia/Manila',
-      hour: 'numeric',
-      minute: '2-digit',
-    })
-    const stale = today(at - 2 * 86400000) > live[0].date
-    $('status').textContent = archiveOnly
-      ? 'Through ' + dateText(draws[0].date)
-      : stale
-        ? 'Delayed · Check PCSO'
-        : 'Checked ' + clock + ' PHT'
+    $('status').textContent = 'Through ' + dateText(draws[0].date)
   } catch {
     $('status').textContent =
       'Offline archive · Through ' + dateText(draws[0].date)
@@ -301,7 +305,7 @@ function submit(e) {
   report.scrollIntoView({ block: 'center' })
 }
 
-merge(snapshot)
+merge(window.offlineDraws || snapshot)
 try {
   merge(JSON.parse(localStorage.getItem('pcso-draws') || '[]'))
 } catch {}

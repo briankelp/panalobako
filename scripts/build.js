@@ -62,6 +62,9 @@ html = html
   .replace(
     '<script src="./tesseract.js" defer></script>',
     () =>
+      '<script id="offline-archive">window.offlineDraws=' +
+      read('src/snapshot.json', 'utf8') +
+      '</script>' +
       script('window.embedded=' + JSON.stringify(embedded)) +
       script(read('docs/tesseract.js', 'utf8')) +
       script(read('docs/app.js', 'utf8')),

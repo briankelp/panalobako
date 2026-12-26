@@ -18,7 +18,8 @@ test('multiple lines, correction, unavailable draw and manual verification', asy
   const $ = (id) => document.getElementById(id)
   assert.equal(document.querySelectorAll('.draw').length, 5)
   assert.equal($('game').value, '42')
-  assert.equal($('date').value, '2026-12-24')
+  $('date').value = '2026-12-24'
+  $('date').dispatchEvent(new window.Event('input', { bubbles: true }))
   function enter(group, values) {
     group.querySelectorAll('input').forEach((el, i) => {
       el.value = String(values[i])
@@ -36,7 +37,7 @@ test('multiple lines, correction, unavailable draw and manual verification', asy
   $('check').click()
   assert.match($('error').textContent, /six different/)
   $('lines').querySelector('button').click()
-  $('date').value = '2025-01-02'
+  $('date').value = '2001-01-02'
   $('date').dispatchEvent(new window.Event('input', { bubbles: true }))
   assert(!$('manual').hidden)
   $('check').click()

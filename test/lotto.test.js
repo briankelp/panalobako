@@ -98,3 +98,32 @@ test('read a synthetic three-line image using the bundled language data', async 
     await w.terminate()
   }
 })
+
+test('thermal print, Lucky Pick, single named month and unrelated purchase date', () => {
+  const sample =
+    'SUPER LOTTO\n A: O1 02 03 04 05 06 (LP)\nTicket Price P25.00\nDraw 0000732 TUE 10-Nov-26\n09-Nov-26 19:20'
+  assert.deepEqual(readTicket(sample), {
+    game: 49,
+    date: '2026-11-10',
+    lines: [numbers],
+  })
+  assert.equal(readTicket('Start: Nov-10-26 End: Nov-12-26').date, '')
+  assert.equal(readTicket('Start: Nov-10-26 End: Nov-10-26').date, '2026-11-10')
+})
+test('monthly PCSO archive uses known lottery codes and rejects invalid or duplicate rows', async () => {
+  const { parseArchive } = await import('../src/results.js')
+  const row = {
+    lottery: 'GL55',
+    drawDate: '2025-01-01',
+    result: ['01', '02', '03', '04', '05', '06'],
+  }
+  const markup = (...draws) =>
+    '<script id="__NEXT_DATA__" type="application/json">' +
+    JSON.stringify({ props: { pageProps: { month: '2025-01', draws } } }) +
+    '</script>'
+  assert.deepEqual(parseArchive(markup(row, { lottery: '2DL' }), '2025-01'), [
+    { game: 55, date: '2025-01-01', numbers },
+  ])
+  assert.throws(() => parseArchive(markup(row, row)))
+  assert.throws(() => parseArchive(markup(row), '2024-12'))
+})

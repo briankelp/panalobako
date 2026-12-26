@@ -29,6 +29,8 @@ export function validLine(game, numbers) {
 export function validDraw(row) {
   return (
     row &&
+    typeof row.game === 'number' &&
+    typeof row.date === 'string' &&
     validDate(row.date) &&
     row.date <= today() &&
     validLine(row.game, row.numbers)
