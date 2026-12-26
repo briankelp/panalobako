@@ -1,0 +1,100 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import {
+  games,
+  compare,
+  validLine,
+  readTicket,
+  today,
+  validDate,
+} from '../src/lotto.js'
+import { parseResults } from '../src/results.js'
+import { createWorker } from 'tesseract.js'
+
+const date = '2025-01-02',
+  numbers = [1, 2, 3, 4, 5, 6]
+for (const game of Object.keys(games).map(Number)) {
+  test(
+    '6/' + game + ' boundaries, all prize tiers and order independence',
+    () => {
+      assert.equal(validLine(game, [1, 2, 3, 4, 5, game]), true)
+      for (const last of [0, -2, 5, game + 1, 6.2, null, '7'])
+        assert.equal(validLine(game, [1, 2, 3, 4, 5, last]), false)
+      const draw = { game, date, numbers }
+      for (let hits = 0; hits <= 6; hits++) {
+        const line = numbers.map((n) => (n <= hits ? n : n + 6)).reverse()
+        const match = compare(game, date, line, draw)
+        assert.equal(match.hits.length, hits)
+        assert.equal(
+          match.tier,
+          [
+            null,
+            null,
+            null,
+            'Category IV',
+            'Category III',
+            'Category II',
+            'Jackpot',
+          ][hits],
+        )
+      }
+      assert.equal(compare(game, date, numbers, null), null)
+      assert.equal(compare(game, date, numbers, { ...draw, game: 1 }), null)
+      assert.equal(
+        compare(game, date, numbers, { ...draw, date: '2025-01-03' }),
+        null,
+      )
+    },
+  )
+}
+test('Manila date boundary and calendar checks', () => {
+  assert.equal(today(Date.parse('2026-03-01T16:00Z')), '2026-03-02')
+  assert(!validDate('2026-02-29'))
+  assert(validDate('2024-02-29'))
+})
+test('parse PCSO table only, rejecting corrupt or conflicting draws', () => {
+  const row =
+    '<tr><td valign="middle">Megalotto 6/45</td><td>06-04-31-20-02-36</td><td>1/3/2025</td><td>100.00</td><td>0</td></tr>'
+  const table = (rows) =>
+    '<table class="Grid search-lotto-result-table"><th>COMBINATIONS</th><th>DRAW DATE</th>' +
+    rows +
+    '</table>'
+  const html = table(row + '<tr><td>3D Lotto 2PM</td><td>6-6-6</td></tr>')
+  assert.deepEqual(parseResults(html), [
+    { game: 45, date: '2025-01-03', numbers: [6, 4, 31, 20, 2, 36] },
+  ])
+  for (const bad of [
+    row,
+    table(row + row),
+    html.replace('06-04', '46-04'),
+    html.replace('06-04', '04-04'),
+    html.replace('1/3/2025', '2/30/2025'),
+    table(''),
+  ])
+    assert.throws(() => parseResults(bad))
+})
+test('scan parser skips IDs, dates, incomplete rows, system bets and duplicates', () => {
+  const sample =
+    'Mega Lotto 6/45\nDRAW 06/09/2025\nA. 01-02-03-04-05-06 LP\nB 1 2 3 4 5 6 7\n01 02 03 04 05 05\n01 02 03 04 05 46\n123456789012\n1 2 3 4 5'
+  assert.deepEqual(readTicket(sample), { game: 45, date: '', lines: [numbers] })
+})
+test('read a synthetic three-line image using the bundled language data', async () => {
+  const w = await createWorker('eng', 1, {
+    langPath: './node_modules/@tesseract.js-data/eng/4.0.0_best_int',
+    cacheMethod: 'none',
+  })
+  try {
+    await w.setParameters({ tessedit_pageseg_mode: '6' })
+    const { data } = await w.recognize('test/sample.png')
+    const ticket = readTicket(data.text)
+    assert.equal(ticket.game, 42)
+    assert.equal(ticket.date, '2026-12-24')
+    assert.deepEqual(ticket.lines, [
+      [32, 27, 31, 38, 34, 24],
+      [1, 2, 3, 24, 27, 32],
+      numbers,
+    ])
+  } finally {
+    await w.terminate()
+  }
+})
