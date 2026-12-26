@@ -1,0 +1,31 @@
+name: Update PCSO draw archive
+on:
+  schedule:
+    - cron: '38 13,15,22 * * *'
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/draws.yml'
+permissions:
+  contents: write
+concurrency: pcso-archive
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node scripts/feed.js
+      - name: Save validated public draw data
+        run: |
+          cp src/snapshot.json docs/results.json
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add src/snapshot.json docs/results.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Update published PCSO draws"
+            git push
+          fi
