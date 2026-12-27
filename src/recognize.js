@@ -1,5 +1,6 @@
 import { adaptive, detectRows, outlinedUltra } from './vision.js'
-import { readTicket, validLine } from './lotto.js'
+import { readTicket } from './lotto.js'
+import { textRows, mergeTicketRows } from './rows.js'
 
 export async function decode(file, signal) {
   try {
@@ -167,7 +168,8 @@ export async function recognize(canvas, signal, progress) {
   clean.getContext('2d').putImageData(pixels, 0, 0)
   const ticket = { game: null, date: '', lines: [] }
   let worker,
-    system = false
+    system = false,
+    bestRows = []
   const entry = warmUp()
   const stop = () => dispose(entry)
   signal.addEventListener('abort', stop)
@@ -186,7 +188,12 @@ export async function recognize(canvas, signal, progress) {
       [null, '11'],
     ]) {
       await worker.setParameters({ tessedit_pageseg_mode: mode })
-      const { data } = await worker.recognize(page || scaled(clean, 2600, 2))
+      const input = page || scaled(clean, 2600, 2)
+      const { data } = await worker.recognize(
+        input,
+        {},
+        { text: true, blocks: true },
+      )
       signal.throwIfAborted()
       if (/\b(?:SYS(?:TEM)?\s*:?\s*(?:[789]|1[0-2]|5R)|5R)\b/i.test(data.text))
         system = true
@@ -198,14 +205,23 @@ export async function recognize(canvas, signal, progress) {
         ticket.uncertain = true
       ticket.game ||= parsed.game
       ticket.date ||= parsed.date
+      const readings = textRows(
+        data.blocks,
+        input.height / canvas.height,
+        ticket.game,
+      )
+      const score = (rows) => rows.reduce((n, r) => n + (r.numbers ? 2 : 1), 0)
+      if (score(readings) > score(bestRows)) bestRows = readings
       if (parsed.lines.length > ticket.lines.length) ticket.lines = parsed.lines
+      const merged = mergeTicketRows(candidates, bestRows, ticket.game)
       if (
-        (ticket.lines.length || candidates.length) &&
+        merged.lines.length &&
+        !merged.incomplete &&
         (ticket.game || ultra) &&
         ticket.date
       )
         break
-      if (mode === '11' && (ticket.lines.length || candidates.length)) break
+      if (mode === '11' && merged.lines.length) break
     }
   } catch (error) {
     signal.throwIfAborted()
@@ -225,35 +241,12 @@ export async function recognize(canvas, signal, progress) {
     ticket.game = 58
   if (system)
     return { game: ticket.game, date: ticket.date, lines: [], system: true }
-  const rows = candidates.filter(
-    (c) => c.score > 0.9 && validLine(ticket.game || 58, c.numbers),
-  )
-  if (
-    rows.length &&
-    ticket.lines.length &&
-    rows.length !== ticket.lines.length
-  ) {
-    // A missing row shifts later indices. Don't blank correct digits just
-    // because a second reader skipped the preceding line.
-    const printed = rows.map((r) => r.numbers)
-    const [short, long] =
-      printed.length < ticket.lines.length
-        ? [printed, ticket.lines]
-        : [ticket.lines, printed]
-    if (
-      short.some((line) => !long.some((other) => other.join() === line.join()))
-    )
-      ticket.uncertain = true
-    ticket.lines = long
-  } else if (rows.length) {
-    // Keep the two independent readings separate. Never fill in a digit
-    // by comparing it to the winning combination.
-    ticket.lines = rows.map((r, i) => {
-      const other = ticket.lines[i]
-      if (!other || other.join() === r.numbers.join()) return r.numbers
-      ticket.disputed = true
-      return r.numbers.map((n, j) => (n === other[j] ? n : null))
-    })
-  }
+  const merged = mergeTicketRows(candidates, bestRows, ticket.game)
+  if (merged.lines.length >= ticket.lines.length) {
+    ticket.lines = merged.lines
+    ticket.disputed = merged.disputed
+    ticket.uncertain ||= merged.uncertain || merged.incomplete
+    ticket.incomplete = merged.incomplete
+  } else if (merged.lines.length) ticket.uncertain = true
   return ticket
 }

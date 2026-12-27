@@ -1,3 +1,4 @@
+import { missingDraws, checkTime } from './freshness.js'
 import {
   games,
   source,
@@ -151,57 +152,100 @@ $('theme').onclick = () => {
     localStorage.setItem('theme', dark ? 'dark' : 'light')
   } catch {}
 }
+const offline = !!window.embedded || window.location.protocol === 'file:'
+let lastChecked = 0,
+  pendingTicket = false
+function showFreshness() {
+  const { date, missing } = missingDraws(draws)
+  $('pending').hidden = !missing.length || offline
+  $('pending').textContent = missing.length
+    ? 'Waiting for ' +
+      dateText(date) +
+      ' results for ' +
+      missing.map(label).join(' and ') +
+      '. The numbers below are from earlier draws for these games.'
+    : ''
+}
 async function refresh() {
-  if (window.embedded || window.location.protocol === 'file:') {
-    $('refresh').hidden = true
-    $('download').hidden = true
+  if (offline) {
+    $('refresh').hidden = $('download').hidden = $('retry').hidden = true
     $('status').textContent = 'Offline · Through ' + dateText(draws[0].date)
     return
   }
-  $('refresh').disabled = true
+  if ($('refresh').disabled) return
+  lastChecked = Date.now()
+  $('filterDate').max = $('date').max = today()
+  $('refresh').disabled = $('retry').disabled = true
   $('status').textContent = 'Updating…'
   try {
-    // Pages can lag behind updates made by GitHub Actions. Use the
-    // public archive on main and fall back to the copy shipped on Pages.
     const sources = ['./results.json']
     if (window.location.hostname === 'briankelp.github.io')
       sources.unshift(
         'https://raw.githubusercontent.com/briankelp/panalobako/main/docs/results.json',
       )
-    let live
+    // Bust stale CDN entries, sharing one cache key per minute. If the
+    // first copy is still missing a scheduled game, try the other copy.
+    const archives = []
     for (const url of sources) {
       try {
-        const response = await fetch(url, {
-          cache: 'no-cache',
-          signal: AbortSignal.timeout(6000),
-          credentials: 'omit',
-        })
+        const response = await fetch(
+          url + '?v=' + Math.floor(Date.now() / 60000),
+          {
+            cache: 'no-store',
+            signal: AbortSignal.timeout(7500),
+            credentials: 'omit',
+          },
+        )
         if (!response.ok) continue
         const rows = await response.json()
-        if (Array.isArray(rows) && rows.length && rows.every(validDraw)) {
-          live = rows
-          break
-        }
+        if (!Array.isArray(rows) || !rows.length || !rows.every(validDraw))
+          continue
+        archives.unshift(...rows)
+        if (!missingDraws(rows).missing.length) break
       } catch {}
     }
-    if (!live) throw Error('Archive unavailable')
+    if (!archives.length) throw Error('Archive unavailable')
     const old = getDraw()
-    merge(live)
+    merge(archives)
     if (untouched) selectLatest()
     try {
       localStorage.setItem('pcso-draws', JSON.stringify(draws))
     } catch {}
     renderDraws()
-    if (old?.numbers.join() !== getDraw()?.numbers.join()) update(true)
-    $('status').textContent = 'Through ' + dateText(draws[0].date)
+    if (old?.numbers.join() !== getDraw()?.numbers.join()) {
+      const auto =
+        pendingTicket &&
+        !$('review').hidden &&
+        !$('check').disabled &&
+        getDraw()
+      update(true)
+      if (auto) submit()
+    }
+    $('status').textContent =
+      'Through ' + dateText(draws[0].date) + ' · Checked ' + checkTime()
   } catch {
     $('status').textContent =
-      'Offline archive · Through ' + dateText(draws[0].date)
+      'Refresh failed · Saved through ' + dateText(draws[0].date)
   } finally {
-    $('refresh').disabled = false
+    showFreshness()
+    $('refresh').disabled = $('retry').disabled = false
   }
 }
+if (!offline) {
+  const onReturn = () => {
+    if (!document.hidden && Date.now() - lastChecked > 60000) refresh()
+  }
+  document.addEventListener('visibilitychange', onReturn)
+  window.addEventListener('online', onReturn)
+  window.addEventListener('pageshow', onReturn)
+  window.setInterval(() => {
+    if (document.hidden) return
+    const waiting = missingDraws(draws).missing.length || pendingTicket
+    if (Date.now() - lastChecked >= (waiting ? 5 : 30) * 60000) refresh()
+  }, 60000)
+}
 function clearOutcome() {
+  pendingTicket = false
   $('reviewTitle').textContent = $('preview').hidden
     ? 'Enter numbers'
     : 'Review ticket'
@@ -222,6 +266,7 @@ function update(reset = false) {
     game = currentGame()
   const manual = !!date && !!game && date <= today() && !getDraw()
   $('manual').hidden = !manual
+  $('retry').hidden = offline || !manual
   $('manual')
     .querySelectorAll('input')
     .forEach((i) => (i.disabled = !manual))
@@ -231,7 +276,9 @@ function update(reset = false) {
     .map((n) => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][n])
     .join(', ')
   const message = scheduled
-    ? 'No saved result for this date.'
+    ? offline
+      ? 'No saved result for this date.'
+      : 'Waiting for this draw. The page checks for updates automatically.'
     : 'Usually drawn ' + days + '. Double-check the date.'
   $('why').innerHTML =
     message +
@@ -263,6 +310,27 @@ function boxes(node, prefix, numbers = []) {
       const raw = e.clipboardData.getData('text').trim()
       if (raw.length <= 2) return
       e.preventDefault()
+      const pasted = raw.split(/\r?\n/).filter((line) => line.trim())
+      if (pasted.length > 1 && $('lines').contains(node)) {
+        const batch = pasted.map((line) => line.match(/\d+/g) || [])
+        if (
+          batch.some(
+            (line) => line.length !== 6 || line.some((n) => n.length > 2),
+          )
+        ) {
+          $('error').textContent = 'Paste six numbers on each line.'
+          return
+        }
+        if (batch.length > 26) {
+          $('error').textContent = 'Paste up to 26 lines at once.'
+          return
+        }
+        untouched = false
+        clearOutcome()
+        batch[0].forEach((n, i) => (node.children[i].value = two(n)))
+        for (const line of batch.slice(1)) addLine(line)
+        return
+      }
       const nums = raw.match(/\d+/g)
       if (nums?.length !== 6 || nums.some((n) => n.length > 2)) {
         $('error').textContent =
@@ -277,22 +345,43 @@ function boxes(node, prefix, numbers = []) {
     node.append(input)
   }
 }
-let nextLine = 0
+const lineName = (i) => (i < 26 ? String.fromCharCode(65 + i) : String(i + 1))
+function labelLines() {
+  Array.from($('lines').children).forEach((row, i) => {
+    row.querySelector('.lineLabel').textContent = lineName(i)
+    row
+      .querySelectorAll('input')
+      .forEach((el, j) =>
+        el.setAttribute(
+          'aria-label',
+          'Line ' + lineName(i) + ' number ' + (j + 1),
+        ),
+      )
+    row
+      .querySelector('button')
+      ?.setAttribute('aria-label', 'Remove line ' + lineName(i))
+  })
+}
 function addLine(numbers) {
   const row = document.createElement('div')
   row.className = 'play'
   const group = document.createElement('div')
   group.className = 'boxes'
-  boxes(group, 'Line ' + ++nextLine, numbers)
-  row.append(group)
+  const name = lineName($('lines').childElementCount)
+  boxes(group, 'Line ' + name, numbers)
+  const tag = document.createElement('span')
+  tag.className = 'lineLabel'
+  tag.textContent = name
+  row.append(tag, group)
   if ($('lines').childElementCount) {
     const remove = document.createElement('button')
     remove.type = 'button'
     remove.className = 'plain'
-    remove.setAttribute('aria-label', 'Remove line ' + nextLine)
+    remove.setAttribute('aria-label', 'Remove line ' + name)
     remove.innerHTML = icon('close')
     remove.onclick = () => {
       row.remove()
+      labelLines()
       clearOutcome()
     }
     row.append(remove)
@@ -303,7 +392,6 @@ function addLine(numbers) {
 }
 function setLines(rows = []) {
   $('lines').replaceChildren()
-  nextLine = 0
   if (!rows.length) addLine()
   else rows.forEach(addLine)
 }
@@ -320,7 +408,7 @@ function submit(e) {
   if (bad >= 0) {
     $('error').textContent =
       'Line ' +
-      (bad + 1) +
+      lineName(bad) +
       ' needs six different numbers from 1 to ' +
       game +
       '.'
@@ -353,7 +441,7 @@ function submit(e) {
     const { hits, tier } = compare(game, date, line, draw)
     const title =
       'Line ' +
-      (i + 1) +
+      lineName(i) +
       ' · ' +
       hits.length +
       '/6 · ' +
@@ -382,7 +470,8 @@ function submit(e) {
       icon('external') +
       '</a>',
   )
-  $('reviewTitle').textContent = 'Your results'
+  $('reviewTitle').textContent =
+    lines.length + ' line' + (lines.length === 1 ? '' : 's') + ' checked'
   $('ticket').hidden = true
   $('resultActions').hidden = false
   report.hidden = false
@@ -421,7 +510,7 @@ $('reset').onclick = () => {
   setLines()
   update(true)
 }
-$('refresh').onclick = refresh
+$('refresh').onclick = $('retry').onclick = refresh
 $('help').onclick = () => $('guide').showModal()
 document
   .querySelectorAll('[data-close]')
@@ -461,9 +550,15 @@ setupScanner({
       !ticket.disputed &&
       !ticket.reduced &&
       !ticket.system &&
-      getDraw() &&
+      ticket.date &&
+      ticket.date <= today() &&
       ticket.lines.every((line) => validLine(currentGame(), line))
-    )
-      submit()
+    ) {
+      if (getDraw()) submit()
+      else if (!offline) {
+        pendingTicket = true
+        if (Date.now() - lastChecked > 60000) refresh()
+      }
+    }
   },
 })

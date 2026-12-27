@@ -135,6 +135,9 @@
               <div id="manual" hidden>
                 <strong>Winning numbers</strong>
                 <p id="why"></p>
+                <button type="button" id="retry" class="plain">
+                  <i data-icon="refresh"></i>Check for updates
+                </button>
                 <div class="boxes"></div>
               </div>
               <p id="error" role="alert"></p>
@@ -163,6 +166,7 @@
             <i data-icon="refresh"></i>
           </button>
         </div>
+        <p id="pending" hidden role="status"></p>
         <div id="filters" hidden>
           <label
             >Game<select id="filterGame">
@@ -222,6 +226,11 @@
         Scanning can miss lines. Select a recent result to fill in its game and
         date. For missing draws, copy the winning numbers from PCSO. The offline
         checker includes a dated archive. Re-download for updated results.
+        Online, checks for new PCSO results are scheduled every ten minutes from
+        9:07 PM to 11:57 PM Philippine time, then at 12:17 AM and 6:17 AM.
+        Publication and GitHub delays can affect availability. The open page
+        checks the archive every five minutes while waiting for a scheduled
+        draw.
       </p>
       <h3>Check for a match</h3>
       <p>

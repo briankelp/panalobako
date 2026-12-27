@@ -174,9 +174,11 @@ export function setupScanner({ start, load }) {
           ? (ticket.disputed
               ? 'Two readings differ. Fill the blank boxes from the photo. '
               : '') +
-            (ticket.uncertain
-              ? 'The readings differ. Check for missing or incorrect details. '
-              : '') +
+            (ticket.incomplete && !ticket.disputed
+              ? 'A line is incomplete. Fill the blank boxes from your ticket. '
+              : ticket.uncertain && !ticket.disputed
+                ? 'The readings differ. Check for missing or incorrect details. '
+                : '') +
             (ticket.reduced ? 'Text reader unavailable. ' : '') +
             'Confirm every line, the game and the draw date against your ticket.'
           : 'Drag across the six numbers and tap Scan crop, or type them below.'

@@ -1049,3 +1049,39 @@ video {
     font-size: 12px;
   }
 }
+.lineLabel {
+  font-weight: 800;
+  min-width: 20px;
+  color: var(--brand);
+  margin-top: 6px;
+}
+.play:has(button) {
+  padding-right: 24px;
+}
+#pending {
+  background: var(--light);
+  border: 1px solid var(--line);
+  padding: 12px 16px;
+  font-size: 14px;
+  margin: 0 0 14px;
+  border-radius: 12px;
+  color: var(--ink);
+}
+#retry {
+  margin-bottom: 10px;
+}
+.source {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+@media (max-width: 480px) {
+  .source {
+    justify-content: center;
+  }
+  .source small {
+    font-size: 12px;
+  }
+  .source a {
+    font-size: 12px;
+  }
+}

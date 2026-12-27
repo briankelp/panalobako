@@ -115,7 +115,8 @@ export function pairCandidates(components) {
       if (
         Math.abs(b.y - a.y) > a.h * 0.38 ||
         Math.abs(a.h - b.h) > a.h * 0.34 ||
-        b.l - a.r > a.h * 0.6 ||
+        // Two narrow 1s on thermal paper leave a full character gap.
+        b.l - a.r > a.h * (Math.max(a.w, b.w) < a.h * 0.72 ? 1.04 : 0.69) ||
         b.l < a.r - a.w * 0.28 ||
         a.w > 1.45 * a.h ||
         b.w > 1.45 * b.h
@@ -125,9 +126,10 @@ export function pairCandidates(components) {
         h = (a.h + b.h) / 2
       if (w > 0.66 * h && w < 3 * h)
         pairs.push({
-          x: (a.l + b.r) / 2,
+          // Character centres keep 01, 11 and 17 on the same pitch as 88.
+          x: (a.x + b.x) / 2,
           y: (a.y + b.y) / 2,
-          w,
+          w: Math.max(w, (b.x - a.x) * 1.68),
           h,
           parts: [a, b],
         })
@@ -285,7 +287,7 @@ export function detectRows(image) {
       const prev = candidates.find((r) => Math.abs(r.y - mid) < row[0].h * 0.65)
       if (prev && prev.score >= score) continue
       const angle = Math.atan2(row[5].y - row[0].y, row[5].x - row[0].x)
-      const data = { numbers, score, y: mid, angle }
+      const data = { numbers, score, y: mid, angle, height: row[0].h }
       if (prev) Object.assign(prev, data)
       else candidates.push(data)
     }
