@@ -1,3 +1,4 @@
+import { missingDraws } from './freshness.js'
 import { source, games, validDraw, two } from './lotto.js'
 
 function prize(amount, count) {
@@ -82,12 +83,43 @@ export function parseArchive(html, month) {
   return draws.sort((a, b) => b.date.localeCompare(a.date))
 }
 
-export async function results() {
-  const response = await fetch(source, {
+async function readPage(url) {
+  const response = await fetch(url, {
     signal: AbortSignal.timeout(20000),
     redirect: 'error',
     cache: 'no-store',
   })
-  if (!response.ok) throw Error(`PCSO search returned HTTP ${response.status}`)
-  return { draws: parseResults(await response.text()), at: Date.now() }
+  if (!response.ok) throw Error(`HTTP ${response.status}`)
+  return response.text()
+}
+
+export async function results(at = Date.now()) {
+  const { date } = missingDraws([], at)
+  // Before 9 PM on the first of the month, the last draw is in the prior month.
+  const month = date.slice(0, 7)
+  const pages = [
+    [source, parseResults],
+    [lottoMatik + '/' + month.replace('-', '/'), (html) => parseArchive(html, month)],
+    [lottoMatik, parseArchive],
+  ]
+  const draws = new Map()
+  for (const [url, parse] of pages) {
+    try {
+      const rows = parse(await readPage(url))
+      console.log(`Read ${rows.length} draws from ${url}`)
+      for (const row of rows) {
+        const key = row.date + '/' + row.game
+        // The search table takes precedence over both LottoMatik pages.
+        if (!draws.has(key)) draws.set(key, row)
+      }
+      if (!missingDraws([...draws.values()], at).missing.length) break
+    } catch (error) {
+      console.warn(`${url}: ${error.message}`)
+    }
+  }
+  if (!draws.size) throw Error('No valid results from PCSO or LottoMatik')
+  return {
+    draws: [...draws.values()].sort((a, b) => b.date.localeCompare(a.date)),
+    at,
+  }
 }
