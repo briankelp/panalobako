@@ -81,39 +81,13 @@ export function parseArchive(html, month) {
   if (!draws.length) throw Error('Empty draw archive')
   return draws.sort((a, b) => b.date.localeCompare(a.date))
 }
+
 export async function results() {
-  const now = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 7)
-  const pages = [
-    [lottoMatik + '/' + now.replace('-', '/'), (s) => parseArchive(s, now)],
-    [source, parseResults],
-    [lottoMatik, parseArchive],
-  ]
-  const responses = await Promise.allSettled(
-    pages.map(async ([url, parse]) => {
-      const res = await fetch(url, {
-        signal: AbortSignal.timeout(8200),
-        redirect: 'error',
-      })
-      if (!res.ok) throw Error('Source unavailable')
-      return parse(await res.text())
-    }),
-  )
-  const map = new Map()
-  for (const r of responses)
-    if (r.status === 'fulfilled') {
-      for (const d of r.value) {
-        const k = d.game + '/' + d.date
-        if (
-          map.has(k) &&
-          [...map.get(k).numbers].sort().join() !== [...d.numbers].sort().join()
-        )
-          throw Error('Conflicting results')
-        map.set(k, { ...map.get(k), ...d })
-      }
-    }
-  if (!map.size) throw Error('No results')
-  return {
-    draws: [...map.values()].sort((a, b) => b.date.localeCompare(a.date)),
-    at: Date.now(),
-  }
+  const response = await fetch(source, {
+    signal: AbortSignal.timeout(20000),
+    redirect: 'error',
+    cache: 'no-store',
+  })
+  if (!response.ok) throw Error(`PCSO search returned HTTP ${response.status}`)
+  return { draws: parseResults(await response.text()), at: Date.now() }
 }

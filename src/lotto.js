@@ -1,4 +1,4 @@
-export const source = 'https://www.pcso.gov.ph/SearchLottoResult.aspx'
+export const source = 'https://www.pcso.gov.ph/searchlottoresult.aspx'
 export const games = {
   42: { name: 'Lotto', days: [2, 4, 6], color: 'green' },
   45: { name: 'Mega Lotto', days: [1, 3, 5], color: 'orange' },

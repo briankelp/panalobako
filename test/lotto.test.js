@@ -133,3 +133,31 @@ test('monthly PCSO archive uses known lottery codes and rejects invalid or dupli
   assert.throws(() => parseArchive(markup(row, row)))
   assert.throws(() => parseArchive(markup(row), '2024-12'))
 })
+
+test('refresh reads only the official PCSO search table and reports failures', async (t) => {
+  const { results } = await import('../src/results.js')
+  const html = `<table class="Grid search-lotto-result-table">
+    <tr><th>LOTTO GAME</th><th>COMBINATIONS</th><th>DRAW DATE</th><th>JACKPOT (PHP)</th><th>WINNERS</th></tr>
+    <tr><td>Superlotto 6/49</td><td>08-18-29-45-39-07</td><td>12/29/2026</td><td>36,081,026.02</td><td>0</td></tr>
+    <tr><td>6D Lotto</td><td>7-8-9-5-4-2</td><td>12/29/2026</td></tr>
+  </table>`
+  const request = t.mock.method(globalThis, 'fetch', async () => new Response(html))
+  assert.deepEqual((await results()).draws, [
+    {
+      game: 49,
+      date: '2026-12-29',
+      numbers: [8, 18, 29, 45, 39, 7],
+      jackpot: 36081026.02,
+      winners: 0,
+    },
+  ])
+  assert.equal(request.mock.callCount(), 1)
+  assert.equal(
+    request.mock.calls[0].arguments[0],
+    'https://www.pcso.gov.ph/searchlottoresult.aspx',
+  )
+  request.mock.mockImplementation(async () => new Response(null, { status: 403 }))
+  await assert.rejects(results(), /PCSO search returned HTTP 403/)
+  request.mock.mockImplementation(async () => new Response('Access Denied'))
+  await assert.rejects(results(), /Unexpected PCSO table/)
+})
